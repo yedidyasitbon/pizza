@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL } from './common.js?v=33';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, saleMoves } from './common.js?v=34';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -247,7 +247,8 @@ $('#editForm').addEventListener('click', async (e) => {
 $('#load').addEventListener('click', () => load());
 // הזמנה ידנית נכנסת תמיד ליום ההזמנות הקרוב (היום אם היום יום הכנה)
 const addDate = () => ymd(thisWeekSale());
-$('#addOrder').textContent = `+ הזמנה ידנית ל${heDay(thisWeekSale())} ${thisWeekSale().getDate()}.${thisWeekSale().getMonth() + 1}`;
+function setAddLabel() { const d = thisWeekSale(); $('#addOrder').textContent = `+ הזמנה ידנית ל${heDay(d)} ${d.getDate()}.${d.getMonth() + 1}`; }
+setAddLabel();
 $('#addOrder').addEventListener('click', () => openEdit({ saleDate: addDate(), orderNo: 0, firstName: '', lastName: '', phone: '', slot: cfg.timeSlots[cfg.timeSlots.length - 1], payment: 'מזומן', notes: '', items: [{ base: cfg.bases[0].name, toppings: [], qty: 1 }] }));
 $('#date').addEventListener('change', () => load());
 $('#print').addEventListener('click', () => print());
@@ -268,23 +269,45 @@ function drawStatus() {
   let btns = '';
   if (late && status.openSale === wkKey) btns += `<button type="button" data-s="close-week">סגירת ההזמנות ל${esc(heDay(wk))} ${wk.getDate()}.${wk.getMonth() + 1}</button>`;
   else if (late) btns += `<button type="button" class="go" data-s="open-week">פתיחת הזמנות ל${esc(heDay(wk))} ${wk.getDate()}.${wk.getMonth() + 1}</button>`;
+  const ns = nextSale(), moved = saleMoves()[ymd(ns.regular)];
+  btns += `<button type="button" data-s="move">שינוי תאריך המכירה הקרובה</button>`;
+  if (moved) btns += `<button type="button" data-s="unmove">החזרה ל${esc(heDay(ns.regular))} ${ns.regular.getDate()}.${ns.regular.getMonth() + 1}</button>`;
+  btns += `<div class="mv" hidden><label>המכירה של ${esc(heDate(ns.date))} תעבור ל־<input type="date" id="mvDate" value="${ymd(ns.date)}" min="${ymd(new Date())}"></label>
+    <button type="button" class="go" data-s="move-save">שמירה</button><button type="button" data-s="move-cancel">ביטול</button>
+    <small>ההזמנות שכבר נכנסו יעברו לתאריך החדש, והאתר יציג ללקוחות את התאריך החדש. ההזמנות ייסגרו יום לפני בשעה ${esc(cfg.closeTime)}.</small></div>`;
   btns += status.paused
     ? `<button type="button" class="go" data-s="resume">פתיחת ההזמנות באתר</button>`
     : `<button type="button" data-s="pause">עצירת כל ההזמנות</button>`;
   $('#status').innerHTML = line + btns;
 }
 async function loadStatus() {
-  try { status = await fetchStatus(); drawStatus(); } catch (e) { console.warn('status', e); }
+  try {
+    const before = ymd(nextSaleDate());
+    status = await fetchStatus(); drawStatus(); setAddLabel();
+    // אם המכירה הקרובה הוזזה — עוברים אליה (רק אם עדיין מוצג התאריך הרגיל)
+    const now = ymd(nextSaleDate());
+    if (now !== before && $('#date').value === before) { $('#date').value = now; load(true); }
+  } catch (e) { console.warn('status', e); }
 }
 $('#status').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-s]'); if (!b) return;
   const a = b.dataset.s, wkKey = ymd(thisWeekSale());
-  const patch = a === 'open-week' ? { openSale: wkKey } : a === 'close-week' ? { openSale: '' } : { paused: a === 'pause' };
+  if (a === 'move' || a === 'move-cancel') { $('#status .mv').hidden = a === 'move-cancel'; return; }
+  let patch;
+  if (a === 'move-save' || a === 'unmove') {
+    const ns = nextSale(), to = a === 'unmove' ? ymd(ns.regular) : $('#mvDate').value;
+    if (!to) return;
+    if (to === ymd(ns.date)) { $('#status .mv').hidden = true; return; }
+    if (!confirm(`להעביר את המכירה של ${heDate(ns.date)} ל${heDate(fromYmd(to))}?\nכל ההזמנות שכבר נכנסו יעברו לתאריך החדש.`)) return;
+    patch = { move: { regular: ymd(ns.regular), to } };
+  } else patch = a === 'open-week' ? { openSale: wkKey } : a === 'close-week' ? { openSale: '' } : { paused: a === 'pause' };
   b.disabled = true; b.textContent = 'שומר…';
   try {
     const res = await saveStatus($('#key').value.trim(), patch);
     if (!res.ok) throw new Error(res.error === 'KEY' ? 'סיסמה שגויה' : res.error);
+    if (patch.move && !res.moves) throw new Error('צריך לעדכן את הקוד בגוגל (Apps Script) לגרסה החדשה');
     status = res; drawStatus(); loadWeeks($('#key').value.trim());
+    if (patch.move) { $('#date').value = ymd(nextSaleDate()); load(); setAddLabel(); }
   } catch (err) { alert('לא נשמר: ' + err.message); drawStatus(); }
 });
 

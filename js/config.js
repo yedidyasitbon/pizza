@@ -47,6 +47,7 @@ window.PIZZA_CONFIG = {
     { id: "feta",       name: "בולגרית",       desc: "",          price: 3 },
     { id: "garlic",     name: "שום קונפי",     desc: "",                price: 2 },
     { id: "corn",       name: "תירס",          desc: "",                price: 2 },
-    { id: "sweet",      name: "בטטה", price: 2 }
+    { id: "sweet",      name: "בטטה", price: 2 },
+    { id: "mush",       name: "פטריות", price: 2 }
   ]
 };

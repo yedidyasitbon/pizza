@@ -12,13 +12,25 @@ export function closeDate(d) {
   const c = new Date(d); c.setDate(d.getDate() - back); c.setHours(ch, cm, 0, 0);
   return c;
 }
-/* המכירה הקרובה שעוד אפשר להזמין אליה */
-export function nextSaleDate(from = new Date()) {
-  const d0 = new Date(from); d0.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 15; i++) {
-    const d = new Date(d0); d.setDate(d0.getDate() + i);
-    if (d.getDay() === cfg.saleWeekday && from < closeDate(d)) return d;
+/* הזזת מכירה: תאריך המכירה הרגיל ← התאריך שאליו הוזזה (נקבע מדף הניהול) */
+let MOVES = {};
+export const saleMoves = () => MOVES;
+/* תאריכי המכירה בפועל, מסודרים, החל משבוע לפני from */
+function sales(from, n = 4) {
+  const d = new Date(from); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 7);
+  while (d.getDay() !== cfg.saleWeekday) d.setDate(d.getDate() + 1);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const reg = new Date(d); reg.setDate(d.getDate() + i * 7);
+    const mv = MOVES[ymd(reg)];
+    out.push({ regular: reg, date: mv ? fromYmd(mv) : reg });
   }
+  return out.sort((a, b) => a.date - b.date);
+}
+/* המכירה הקרובה שעוד אפשר להזמין אליה */
+export function nextSaleDate(from = new Date()) { return nextSale(from).date; }
+export function nextSale(from = new Date()) {
+  return sales(from).find((s) => from < closeDate(s.date));
 }
 export const heDay = (d) => `יום ${DAYS[d.getDay()]}`;
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -118,12 +130,14 @@ export async function fetchStatus() {
 /* מחיל את המצב על ההגדרות (closeOverride / ordersOpen) */
 export function applyStatus(st = {}) {
   cfg.closeOverride = { ...BASE_OVERRIDE };
+  MOVES = (st.moves && typeof st.moves === 'object') ? st.moves : {};
   if (st.openSale) cfg.closeOverride[st.openSale] = `${st.openSale}T${OPEN_UNTIL}`;
   cfg.ordersOpen = BASE_OPEN && !st.paused;
 }
 export async function saveStatus(key, patch) {
   if (isLocal()) {
-    const st = { ...(await fetchStatus()), ...patch };
+    const { move, ...rest } = patch, st = { ...(await fetchStatus()), ...rest };
+    if (move) { st.moves = { ...(st.moves || {}) }; if (move.to && move.to !== move.regular) st.moves[move.regular] = move.to; else delete st.moves[move.regular]; }
     localStorage.setItem(STATUS_KEY, JSON.stringify(st));
     return { ok: true, ...st };
   }
@@ -131,10 +145,10 @@ export async function saveStatus(key, patch) {
   return r.json();
 }
 /* יום המכירה של השבוע הנוכחי (היום או הקרוב) */
-export function thisWeekSale(from = new Date()) {
-  const d = new Date(from); d.setHours(0, 0, 0, 0);
-  while (d.getDay() !== cfg.saleWeekday) d.setDate(d.getDate() + 1);
-  return d;
+export function thisWeekSale(from = new Date()) { return thisWeek(from).date; }
+export function thisWeek(from = new Date()) {
+  const d0 = new Date(from); d0.setHours(0, 0, 0, 0);
+  return sales(from).find((s) => s.date >= d0);
 }
 /* מועד הסגירה הרגיל, בלי חריגים */
 export function regularClose(d) {

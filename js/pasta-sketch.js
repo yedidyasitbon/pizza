@@ -1,0 +1,348 @@
+/* =========================================================
+   סקיצה: פסטה במחבת ← קופסת קרטון עגולה ← על מגש הפיצה
+   הכול מחושב לפי הזמן t, כך שאפשר לקפוץ לכל רגע (__seek)
+   ========================================================= */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { sceneKit } from './scene.js?v=34';
+
+const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let R = rng(7);
+const rnd = (a, b) => a + R() * (b - a);
+
+/* ---------- רטבים ---------- */
+export const SAUCES = {
+  cream: { name: 'שמנת פטריות', base: '#e8d4a4', spots: ['#dcc38c', '#f1e3c0', '#d7bd86'], flecks: [['#3a2f25', 220, 0.8, 1.8], ['#5d7431', 90, 0.8, 2.2]], pool: '#e9d6a8', extra: 'mush' },
+  rosa:  { name: 'רוזה',        base: '#e27b3e', spots: ['#d2642c', '#ef9a5c', '#e88a4a'], flecks: [['#b5341c', 140, 1.5, 4], ['#40601f', 70, 0.6, 1.6]], pool: '#e07037', extra: 'tomato' },
+  pesto: { name: 'שמנת פסטו',   base: '#98a447', spots: ['#8a983c', '#b4bb6c', '#7f9236'], flecks: [['#2a4410', 1100, 1.2, 3.2], ['#466a1c', 700, 1, 2.6], ['#f1e7c6', 300, 1, 2.4]], pool: '#9aa64c', extra: null }
+};
+
+function sauceCanvas(s) {
+  const c = cnv(512, 512), x = c.getContext('2d');
+  x.fillStyle = s.base; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 140; i++) spot(x, R() * 512, R() * 512, rnd(14, 60), rnd(10, 40), s.spots[(R() * s.spots.length) | 0], 0.35, 0.3);
+  for (const [col, n, a, b] of s.flecks) speckle(x, 512, 512, n, [col], a, b, 0.9);
+  return c;
+}
+function pastaCanvas() {
+  const c = cnv(256, 256), x = c.getContext('2d');
+  x.fillStyle = '#ecd292'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 60; i++) spot(x, R() * 256, R() * 256, rnd(10, 40), rnd(6, 20), R() > 0.5 ? '#f3dca4' : '#dfc07c', 0.3, 0.3);
+  return c;
+}
+function kraftCanvas(light) {
+  const c = cnv(512, 512), x = c.getContext('2d');
+  x.fillStyle = light ? '#c79f71' : '#b4895a'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 120; i++) spot(x, R() * 512, R() * 512, rnd(20, 80), rnd(20, 80), R() > 0.5 ? '#d0ab7e' : '#a77c4f', 0.18, 0.2);
+  speckle(x, 512, 512, 2600, ['#8a6238', '#e1c39d', '#6e4c2b'], 0.4, 1.3, 0.35);
+  return c;
+}
+
+/* ---------- גאומטריות ---------- */
+// פנה: צינור עם חריצים, קצוות חתוכים באלכסון
+function penneGeo(L = 0.36, ro = 0.066, ri = 0.05) {
+  const sh = new THREE.Shape(), n = 120, ribs = 22;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, r = ro * (1 + 0.014 * Math.cos(a * ribs));
+    i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const hole = new THREE.Path();
+  for (let i = 0; i <= 48; i++) { const a = -(i / 48) * Math.PI * 2; i ? hole.lineTo(Math.cos(a) * ri, Math.sin(a) * ri) : hole.moveTo(Math.cos(a) * ri, Math.sin(a) * ri); }
+  sh.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: L, steps: 8, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -L / 2);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    uv.setXY(i, (Math.atan2(y, x) / (Math.PI * 2) + 0.5) * 1.6 + R() * 0.0, (z / L + 0.5) * 1.1 + Math.hypot(x, y) * 4); // UV עגול, בלי פסים
+    p.setZ(i, z + x * 1.05);                                   // חיתוך אלכסוני
+    const k = 1 + 0.06 * Math.sin((z / L) * Math.PI);          // קצת עבה באמצע
+    p.setX(i, x * k); p.setY(i, y * k * 0.94);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function mushGeo() {
+  const sh = new THREE.Shape(), W = 0.13, H = 0.11, sw = 0.036, sl = 0.09;
+  sh.moveTo(-sw, -sl);
+  sh.quadraticCurveTo(-sw * 1.25, -sl * 0.4, -sw * 1.1, 0);
+  sh.quadraticCurveTo(-W * 0.6, -0.006, -W, -0.008);
+  sh.bezierCurveTo(-W * 1.05, H * 0.9, W * 1.05, H * 0.9, W, -0.008);
+  sh.quadraticCurveTo(W * 0.6, -0.006, sw * 1.1, 0);
+  sh.quadraticCurveTo(sw * 1.25, -sl * 0.4, sw, -sl);
+  sh.quadraticCurveTo(0, -sl * 1.12, -sw, -sl);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 14 });
+  g.translate(0, 0, -0.009); g.computeVertexNormals();
+  // צבע: שוליים חומים, פנים בהיר
+  const p = g.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const inner = Math.abs(p.getZ(i)) > 0.012 && (y < 0 ? Math.abs(x) < sw * 0.8 && y > -sl * 0.9 : (x * x) / (W * W * 0.7) + (y * y) / (H * H * 0.42) < 1);
+    const c = new THREE.Color(inner ? '#c8b293' : '#6f5137');
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/* ---------- הסצנה ---------- */
+export function createPastaSketch(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0806); scene.fog = new THREE.Fog(0x0b0806, 9, 17);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 80);
+
+  scene.add(new THREE.HemisphereLight(0xffe7cc, 0x140b07, 0.4));
+  const key = new THREE.DirectionalLight(0xffe2bf, 2.7);
+  key.position.set(-2.4, 6, 2.2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 16 });
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; scene.add(key);
+  const warm = new THREE.PointLight(0xff7a30, 14, 0, 2); warm.position.set(3.5, 1.6, -2.5); scene.add(warm);
+
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(22, 22),
+    std({ map: tex(burntWoodCanvas(), { repeat: [2.6, 2.6] }), roughness: 0.85, bumpMap: tex(noiseCanvas(256, 22, 60, 200), { repeat: [6, 6], srgb: false }), bumpScale: 0.6 }));
+  table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+  const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+
+  /* מחבת */
+  const pan = new THREE.Group(); scene.add(pan);
+  {
+    const pts = [[0, 0], [0.98, 0], [1.07, 0.03], [1.2, 0.3], [1.23, 0.315], [1.2, 0.322], [1.165, 0.3], [1.045, 0.065], [0.97, 0.05], [0, 0.05]].map(([x, y]) => new THREE.Vector2(x, y));
+    const body = mesh(new THREE.LatheGeometry(pts, 96), std({ color: 0x29272a, metalness: 0.75, roughness: 0.42, envMapIntensity: 0.8 }));
+    const floor = mesh(new THREE.CircleGeometry(0.975, 96), std({ color: 0x1d1b1d, metalness: 0.6, roughness: 0.55 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.051;
+    const neck = mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.5, 16), std({ color: 0x5a585b, metalness: 0.9, roughness: 0.35, envMapIntensity: 1 }));
+    neck.rotation.z = Math.PI / 2 + 0.18; neck.position.set(-1.42, 0.33, 0);
+    const grip = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15, 18), std({ color: 0x8d6440, roughness: 0.55 }));
+    grip.rotation.z = Math.PI / 2 + 0.18; grip.position.set(-2.2, 0.48, 0);
+    pan.add(body, floor, neck, grip);
+  }
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2, transparent: true }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = 0.056; pool.receiveShadow = true; pan.add(pool);
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 3, 16, 1, true), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 0.6 }));
+  scene.add(stream);
+
+  /* קופסת קרטון עגולה עם מכסה שקוף */
+  const BOX0 = V(2.55, 0, 0.35), BOXH = 0.58;
+  const box = new THREE.Group(); scene.add(box);
+  {
+    const kOut = std({ map: tex(kraftCanvas(false), { repeat: [3, 1] }), roughness: 0.92 });
+    const kIn = std({ map: tex(kraftCanvas(true), { repeat: [3, 1] }), roughness: 0.95, side: THREE.BackSide });
+    const prof = [[0.001, 0], [0.74, 0], [0.76, 0.012], [0.88, BOXH], [0.905, BOXH + 0.012]].map(([x, y]) => new THREE.Vector2(x, y));
+    box.add(mesh(new THREE.LatheGeometry(prof, 96), kOut));
+    const inner = [[0.001, 0.025], [0.735, 0.025], [0.865, BOXH]].map(([x, y]) => new THREE.Vector2(x, y));
+    box.add(mesh(new THREE.LatheGeometry(inner, 96), kIn));
+    const rim = mesh(new THREE.TorusGeometry(0.888, 0.018, 10, 96), kOut); rim.rotation.x = Math.PI / 2; rim.position.y = BOXH + 0.004; box.add(rim);
+  }
+  const lid = new THREE.Group(); scene.add(lid);
+  {
+    const prof = [[0.94, -0.05], [0.945, 0.0], [0.93, 0.02], [0.9, 0.03], [0.86, 0.05], [0.82, 0.075], [0.78, 0.08], [0.62, 0.085], [0.6, 0.1], [0.42, 0.105], [0.4, 0.115], [0.001, 0.118]].map(([x, y]) => new THREE.Vector2(x, y));
+    const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.3, clearcoat: 1, envMapIntensity: 2, side: THREE.DoubleSide, depthWrite: false });
+    const o = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), m); lid.add(o);
+  }
+
+  /* מגש פיצה סגור (רק כשיש גם פיצה בהזמנה) */
+  const PBW = 3.45, PBH = 0.34;
+  const pbox = new THREE.Group(); scene.add(pbox);
+  {
+    const out = std({ map: tex(kraftCanvas(false)), roughness: 0.93 });
+    const pb = mesh(new RoundedBoxGeometry(PBW, PBH, PBW, 2, 0.02), out); pb.position.y = PBH / 2; pbox.add(pb);
+    const c = cnv(1024, 190), x = c.getContext('2d');
+    x.fillStyle = '#121010'; x.beginPath(); x.roundRect(6, 6, 1012, 178, 34); x.fill();
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f6efe4'; x.font = '700 110px Assistant, sans-serif'; x.fillText('כהן', 512, 100);
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.232), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.45 }));
+    st.position.set(0, PBH * 0.5, PBW / 2 + 0.003); pbox.add(st);
+  }
+
+  /* ---------- חלקים: פנה, פטריות, עגבניות ---------- */
+  const NP = 130;
+  const pGeo = penneGeo();
+  const pastaMat = std({ map: tex(pastaCanvas()), roughness: 0.48, envMapIntensity: 0.5 });
+  const coatMat = new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.22, transparent: true, envMapIntensity: 0.7 });
+  const penne = new THREE.InstancedMesh(pGeo, pastaMat, NP); penne.castShadow = penne.receiveShadow = true;
+  const coat = new THREE.InstancedMesh(pGeo, coatMat, NP); coat.receiveShadow = true;
+  const NM = 26, mush = new THREE.InstancedMesh(mushGeo(), std({ vertexColors: true, roughness: 0.5, envMapIntensity: 0.5 }), NM); mush.castShadow = true;
+  const NT = 34, tom = new THREE.InstancedMesh(new RoundedBoxGeometry(0.06, 0.04, 0.05, 2, 0.012), new THREE.MeshPhysicalMaterial({ color: 0xb8301a, roughness: 0.3, clearcoat: 0.6 }), NT);
+  scene.add(penne, coat, mush, tom);
+  for (let i = 0; i < NP; i++) { const c = new THREE.Color().setHSL(0, 0, rnd(0.9, 1.05)); penne.setColorAt(i, c); coat.setColorAt(i, c); }
+
+  // מיקום בסיס במחבת ובקופסה לכל חלק
+  const pieces = [];
+  const mk = (im, i, kind) => {
+    const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 0.82;
+    const br = Math.sqrt(R()) * 0.7, ba = R() * Math.PI * 2;
+    const layerBox = rnd(0, 1);
+    pieces.push({
+      im, i, kind,
+      a, r, y: 0.11 + rnd(0, 0.24) * (1 - r / 1.25), e: V(rnd(-0.25, 0.25), R() * 6.28, rnd(-0.25, 0.25)),
+      hop: rnd(0.25, 0.5), dl: rnd(0, 0.28), spin: V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)),
+      ...(() => { // בתוך הקופסה, בלי לחדור את הדופן המשופעת
+        const by = 0.1 + layerBox * 0.36 + (1 - br / 0.7) * 0.1, maxR = 0.74 + 0.14 * (by / BOXH) - 0.27;
+        const rr = Math.min(br, maxR); return { bx: Math.cos(ba) * rr, bz: Math.sin(ba) * rr, by };
+      })(), be: V(rnd(-0.3, 0.3), R() * 6.28, rnd(-0.3, 0.3)),
+      fly: 0, drop: 0
+    });
+  };
+  for (let i = 0; i < NP; i++) mk(penne, i, 'penne');
+  for (let i = 0; i < NM; i++) mk(mush, i, 'mush');
+  for (let i = 0; i < NT; i++) mk(tom, i, 'tom');
+  // סדר מעבר לקופסה: מהצד הקרוב לקופסה קודם
+  const order = pieces.slice().sort((p, q) => Math.cos(q.a) * q.r - Math.cos(p.a) * p.r);
+  order.forEach((p, k) => { p.fly = k / order.length; });
+  pieces.forEach((p) => { p.drop = R(); });
+
+  /* ---------- מצב ---------- */
+  let sauce = 'rosa', withPizza = true, T = 0, playing = false;
+  const TINT = new THREE.Color();
+  const TL = { pour0: 1.2, pour1: 2.1, toss0: 2.1, toss1: 4.5, lift0: 4.5, lift1: 5.0, fly0: 4.8, fly1: 6.0, away0: 6.0, away1: 6.8, lid0: 6.5, lid1: 7.3, stack0: 7.5, stack1: 9.0 };
+  const END = () => (withPizza ? TL.stack1 + 0.6 : TL.lid1 + 0.8);
+  function setSauce(k) {
+    sauce = k; const s = SAUCES[k];
+    coatMat.map?.dispose(); coatMat.map = tex(sauceCanvas(s)); coatMat.needsUpdate = true;
+    pool.material.color.set(s.pool); pool.material.map?.dispose(); pool.material.map = tex(sauceCanvas(s)); pool.material.needsUpdate = true;
+    stream.material.color.set(s.pool);
+    mush.visible = s.extra === 'mush'; tom.visible = s.extra === 'tomato';
+    TINT.set(s.pool).lerp(new THREE.Color('#ffffff'), 0.15);
+  }
+
+  /* מטריצות לפי זמן */
+  const dummy = new THREE.Object3D();
+  function panPose(t, o = dummy) {
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+    if (t > TL.toss0 && t < TL.toss1) {
+      const s = ((t - TL.toss0) / 0.8) % 1;
+      o.position.x = -0.1 * Math.sin(s * Math.PI * 2); o.position.y = 0.05 * Math.sin(s * Math.PI);
+      o.rotation.z = 0.07 * Math.sin(s * Math.PI * 2);
+    }
+    const u = ease(seg(t, TL.lift0, TL.lift1)), w = ease(seg(t, TL.away0, TL.away1));
+    o.position.x += 0.55 * u * (1 - w) - 8 * w; o.position.y += 0.75 * u * (1 - w); o.rotation.z += -0.55 * u * (1 - w);
+    o.updateMatrix(); return o.matrix.clone();
+  }
+  const PB_END = V(-0.4, 0, -0.35);
+  function boxPose(t) {
+    const s = ease(seg(t, TL.stack0 + 0.55, TL.stack1)), arc = Math.sin(Math.PI * s) * 1.2;
+    const p = withPizza ? BOX0.clone().lerp(V(PB_END.x, PBH, PB_END.z), s) : BOX0.clone();
+    if (withPizza) p.y += arc;
+    return new THREE.Matrix4().makeTranslation(p.x, p.y, p.z);
+  }
+  // מיקום מקומי במחבת
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
+  function localInPan(p, t) {
+    const tossT = clamp01((t - TL.toss0) / (TL.toss1 - TL.toss0)) * 3, c = Math.floor(tossT), s = tossT - c;
+    const ang = p.a + 0.32 * (Math.min(c, 3) + (c < 3 ? ease(s) : 0));
+    const h = c < 3 && t > TL.toss0 ? p.hop * Math.sin(Math.PI * clamp01((s - p.dl) / 0.62)) : 0;
+    let y = p.y + h;
+    // נפילה פנימה (פטריות/עגבניות)
+    let dropK = 1;
+    if (p.kind !== 'penne') { const d0 = p.kind === 'mush' ? 0.55 : TL.pour0 + 0.1; dropK = easeOut(seg(t, d0 + p.drop * 0.55, d0 + p.drop * 0.55 + 0.45)); y += (1 - dropK) * 2.6; }
+    _p.set(Math.cos(ang) * p.r, y, Math.sin(ang) * p.r);
+    const spinK = clamp01(tossT / 3);
+    _e.set(p.e.x + p.spin.x * spinK, p.e.y + p.spin.y * spinK + (ang - p.a), p.e.z + p.spin.z * spinK);
+    _q.setFromEuler(_e);
+    return new THREE.Matrix4().compose(_p.clone(), _q.clone(), new THREE.Vector3(1, 1, 1)).toArray();
+  }
+  const _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _b = new THREE.Matrix4();
+  const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+  function apply(t) {
+    T = t;
+    const S = SAUCES[sauce];
+    // מחבת ובריכת רוטב
+    pan.matrixAutoUpdate = false; pan.matrix.copy(panPose(t)); pan.matrixWorldNeedsUpdate = true;
+    const g = easeOut(seg(t, TL.pour0 + 0.15, TL.pour1)), shrink = seg(t, TL.toss0, TL.fly1);
+    pool.scale.setScalar(Math.max(0.0001, g * (1 - 0.2 * shrink) * (1 - seg(t, TL.fly0, TL.fly1))));
+    pool.material.opacity = 0.96;
+    const sOn = t > TL.pour0 && t < TL.pour1;
+    stream.visible = sOn;
+    if (sOn) { const k = seg(t, TL.pour0, TL.pour1); stream.scale.set(1 - k * 0.6, 1, 1 - k * 0.6); stream.position.set(0.15, 1.56 + (k > 0.8 ? (k - 0.8) * 8 : 0), 0.05); }
+    coatMat.opacity = ease(seg(t, TL.toss0 - 0.1, TL.toss0 + 1.4));
+    // גם הפנים של הפנה נצבע ברוטב
+    pastaMat.color.set('#ffffff').lerp(TINT, coatMat.opacity);
+    // קופסה ומכסה
+    const bm = boxPose(t); box.matrixAutoUpdate = false; box.matrix.copy(bm); box.matrixWorldNeedsUpdate = true;
+    const lk = ease(seg(t, TL.lid0, TL.lid1));
+    lid.matrixAutoUpdate = false;
+    lid.matrix.copy(bm).multiply(new THREE.Matrix4().makeRotationZ((1 - lk) * 0.5)).premultiply(new THREE.Matrix4().makeTranslation(0, BOXH + 0.01 + (1 - lk) * 2.2, 0));
+    lid.matrixWorldNeedsUpdate = true;
+    lid.visible = t > TL.lid0 - 0.05;
+    // מגש פיצה
+    pbox.visible = withPizza && t > TL.stack0;
+    const pk = ease(seg(t, TL.stack0, TL.stack0 + 0.8));
+    pbox.position.set(lerpN(-9, PB_END.x, pk), 0, PB_END.z);
+    // חלקים
+    const panM = panPose(t);
+    for (const p of pieces) {
+      if (!p.im.visible) continue;
+      const f0 = TL.fly0 + p.fly * (TL.fly1 - TL.fly0 - 0.45), f = clamp01((t - f0) / 0.45);
+      // במחבת
+      _a.fromArray(localInPan(p, Math.min(t, f0))); _a.premultiply(f > 0 ? panPose(f0) : panM);
+      if (f <= 0) { _m.copy(_a); }
+      else {
+        _p.set(p.bx, p.by, p.bz); _e.set(p.be.x, p.be.y, p.be.z); _q.setFromEuler(_e); _s.set(1, 1, 1);
+        _b.compose(_p, _q, _s).premultiply(bm);
+        _a.decompose(_pa, _qa, _s); _b.decompose(_pb, _qb, _s); _s.set(1, 1, 1);
+        const k = ease(f), pos = _pa.clone().lerp(_pb, k); pos.y += Math.sin(Math.PI * k) * 0.55;
+        _m.compose(pos, _qa.clone().slerp(_qb, k), _s);
+      }
+      p.im.setMatrixAt(p.i, _m);
+      if (p.im === penne) { _m.scale(V(1.04, 1.04, 1.01)); coat.setMatrixAt(p.i, _m); }
+    }
+    for (const im of [penne, coat, mush, tom]) im.instanceMatrix.needsUpdate = true;
+    // צבע הפטריות: מתכסות ברוטב
+    mush.material.color.set('#ffffff').lerp(new THREE.Color(S.pool), 0.35 * coatMat.opacity);
+    // מצלמה
+    camAt(t);
+  }
+  const lerpN = (a, b, k) => a + (b - a) * k;
+  const KEYS = () => [
+    [0, V(0.5, 4.3, 4.3), V(0.1, 0.1, 0.1)],
+    [TL.lift0, V(1.5, 4.6, 5.4), V(1.2, 0.3, 0.2)],
+    [TL.away0 + 0.3, V(2.9, 3.2, 3.9), V(2.55, 0.4, 0.35)],
+    ...(withPizza ? [[TL.stack0, V(0.9, 5.4, 8.2), V(0.4, 0.5, -0.1)]] : [])
+  ];
+  let aspectK = 1;
+  function camAt(t) {
+    const ks = KEYS(); let pos = ks[0][1].clone(), tg = ks[0][2].clone();
+    for (let i = 1; i < ks.length; i++) {
+      const k = ease(seg(t, ks[i][0], ks[i][0] + 1.0));
+      pos.lerp(ks[i][1], k); tg.lerp(ks[i][2], k);
+    }
+    pos.sub(tg).multiplyScalar(aspectK).add(tg);
+    camera.position.copy(pos); camera.lookAt(tg);
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    aspectK = w / h < 1 ? Math.min(1.75, 1 + (1 - w / h) * 1.1) : 1;
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (playing) { T += dt; if (T >= END()) { T = END(); playing = false; onEnd?.(); } }
+    apply(T);
+    renderer.render(scene, camera);
+  });
+  let onEnd = null;
+  setSauce('rosa'); apply(0);
+
+  return {
+    play(k, pizza) { R = rng(7); setSauce(k); withPizza = pizza; T = 0; playing = true; },
+    setPizza(v) { withPizza = v; },
+    seek(t) { playing = false; T = t; },
+    onEnd(fn) { onEnd = fn; },
+    get t() { return T; }
+  };
+}
