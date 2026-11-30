@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sceneKit } from './scene.js?v=36';
+import { sceneKit } from './scene.js?v=37';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -437,19 +437,21 @@ export function createPastaSketch(canvas) {
 }
 
 /* ---------- תמונה קטנה לכפתור: צלחת עם שלוש הפסטות (מצוירת פעם אחת בתלת־ממד) ---------- */
-export function renderPlate(px = 240) {
+// keys: אילו רטבים (שלושה = צלחת מחולקת, אחד = מנה אחת מלמעלה, לסל)
+export function renderPlate(px = 240, keys = ['rosa', 'cream', 'pesto']) {
+  const one = keys.length === 1, AR = one ? 1 : 0.8;
   R = rng(21);
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(2); renderer.setSize(px, Math.round(px * 0.8), false);
+  renderer.setPixelRatio(2); renderer.setSize(px, Math.round(px * AR), false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.add(new THREE.HemisphereLight(0xfff1de, 0x3a2414, 0.7));
   const key = new THREE.DirectionalLight(0xffe7c8, 2.6); key.position.set(-2, 5, 3); scene.add(key);
-  const camera = new THREE.PerspectiveCamera(30, 1.25, 0.1, 50);
-  camera.position.set(0, 3.0, 3.9); camera.lookAt(0, -0.02, 0.05);
+  const camera = new THREE.PerspectiveCamera(30, 1 / AR, 0.1, 50);
+  if (one) { camera.position.set(0, 4.9, 1.6); camera.lookAt(0, -0.05, 0); } else { camera.position.set(0, 3.0, 3.9); camera.lookAt(0, -0.02, 0.05); }
 
   // קערה קרמית לבנה
   const bowlPts = [[0, -0.32], [0.55, -0.32], [0.6, -0.3], [0.95, -0.12], [1.2, 0.14], [1.26, 0.18], [1.23, 0.2], [1.15, 0.12], [0.9, -0.1], [0.55, -0.24], [0, -0.24]];
@@ -459,15 +461,14 @@ export function renderPlate(px = 240) {
 
   const geo = penneGeo(), mg = mushGeo();
   const dummy = new THREE.Object3D();
-  const keys = ['rosa', 'cream', 'pesto'];
   keys.forEach((k, si) => {
     const s = SAUCES[k];
     const mat = new THREE.MeshPhysicalMaterial({ map: tex(sauceCanvas(s)), roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
     if (k === 'cream') mat.color.set('#f3dfb0');
-    const N = 52, im = new THREE.InstancedMesh(geo, mat, N);
-    const a0 = Math.PI / 2 + si * (Math.PI * 2 / 3) - Math.PI / 3; // שלושה פלחים, אחד מהם מול המצלמה
+    const N = one ? 120 : 52, im = new THREE.InstancedMesh(geo, mat, N);
+    const span = Math.PI * 2 / keys.length, a0 = Math.PI / 2 + si * span - span / 2; // שלושה פלחים, אחד מהם מול המצלמה
     const place = (o, lift = 0) => {
-      const a = a0 + rnd(0.12, Math.PI * 2 / 3 - 0.12), r = 0.1 + Math.sqrt(R()) * 0.64;
+      const a = a0 + (one ? R() * span : rnd(0.12, span - 0.12)), r = 0.1 + Math.sqrt(R()) * 0.64;
       o.position.set(Math.cos(a) * r, -0.16 + (1 - r * r) * 0.3 + rnd(0, 0.1) + lift, Math.sin(a) * r);
       return o;
     };

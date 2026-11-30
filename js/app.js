@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=36';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=37';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=36');
+  const { createPizzaScene } = await import('./scene.js?v=37');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
 } catch (e) {
@@ -226,11 +226,21 @@ async function startNext() {
 /* ---------- עגלה ---------- */
 const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#c99050"/><circle cx="32" cy="32" r="23" fill="#962515"/></svg>')}`;
 const PASTA_IMG = {};
+// תמונה אמיתית (תלת־ממד) של המנה; עד שמוכנה — איור פשוט
+let pastaKit = null;
+function pastaReal() {
+  if (pastaKit || !cart.some(isPasta)) return;
+  pastaKit = import('./pasta-sketch.js?v=37').then((m) => {
+    for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
+    renderCart();
+  }).catch((e) => console.warn('pasta img', e));
+}
 const pastaImg = (id) => PASTA_IMG[id] ||= `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#b8865a"/><circle cx="32" cy="32" r="25" fill="#9c6c42"/><circle cx="32" cy="32" r="22" fill="${{ cream: '#e6d1a0', rosa: '#df7a3e', pesto: '#9aa64c' }[id] || '#df7a3e'}"/><g fill="none" stroke="#f3dca4" stroke-width="4" stroke-linecap="round" opacity=".75"><path d="M20 26l7 5M33 20l5 7M38 36l7 3M24 40l5-6M30 30l3 6"/></g></svg>`)}`;
 // מגשים בלבד (לפי זה מוגבלות השעות); כל הפריטים — לתג בסל
 const count = () => cart.reduce((s, c) => s + (isPasta(c) ? 0 : c.qty), 0);
 const pastaCount = () => cart.reduce((s, c) => s + (isPasta(c) ? c.qty : 0), 0);
 function renderCart() {
+  pastaReal();
   $('#cart').innerHTML = cart.map((c, i) => `
     <li data-i="${i}">
       <img src="${isPasta(c) ? pastaImg(c.sauce) : c.img || PLACEHOLDER}" alt="">
@@ -368,14 +378,14 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=36').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=37').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
 }
 $('#pastaBtn').addEventListener('click', openPasta);
 // תמונת הכפתור: צלחת אמיתית בתלת־ממד (אחרי שהעמוד נטען). אם לא הצליח — נשאר האיור
-setTimeout(() => import('./pasta-sketch.js?v=36').then((m) => { $('#pastaIco').src = m.renderPlate(240); }).catch((e) => console.warn('plate', e)), 1200);
+setTimeout(() => import('./pasta-sketch.js?v=37').then((m) => { $('#pastaIco').src = m.renderPlate(240); }).catch((e) => console.warn('plate', e)), 1200);
 $('#addPastaLink').addEventListener('click', openPasta);
 pd.addEventListener('close', () => pastaSk?.pause());
 $('#pdClose').addEventListener('click', () => pd.close());
