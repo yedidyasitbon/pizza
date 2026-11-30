@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=40';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=41';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=40');
+  const { createPizzaScene } = await import('./scene.js?v=41');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
 } catch (e) {
@@ -230,7 +230,7 @@ const PASTA_IMG = {};
 let pastaKit = null, pastaMod = null;
 function pastaReal() {
   if (pastaKit || !cart.some(isPasta)) return;
-  pastaKit = import('./pasta-sketch.js?v=40').then((m) => {
+  pastaKit = import('./pasta-sketch.js?v=41').then((m) => {
     pastaMod = m;
     for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
     renderCart();
@@ -386,14 +386,33 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=40').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=41').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
 }
 $('#pastaBtn').addEventListener('click', openPasta);
 // תמונת הכפתור: צלחת אמיתית בתלת־ממד (אחרי שהעמוד נטען). אם לא הצליח — נשאר האיור
-setTimeout(() => import('./pasta-sketch.js?v=40').then((m) => { $('#pastaIco').src = m.renderPlate(240); }).catch((e) => console.warn('plate', e)), 1200);
+// חלון "חדש: פסטות" — פעם אחת לכל ביקור, עם תמונה אמיתית של הצלחת
+const news = $('#newsDlg');
+let newsSeen = false;
+try { newsSeen = sessionStorage.getItem('pizza.newsPasta') === '1'; } catch {}
+$('#newsList').innerHTML = PASTAS.map((x) => `<li><b>${esc(x.name)}</b>${P ? `<span>${money(x.price)}</span>` : ''}</li>`).join('');
+const closeNews = () => { news.close(); try { sessionStorage.setItem('pizza.newsPasta', '1'); } catch {} };
+$('#newsX').addEventListener('click', closeNews);
+$('#newsLater').addEventListener('click', closeNews);
+news.addEventListener('click', (e) => { if (e.target === news) closeNews(); });
+news.addEventListener('cancel', () => { try { sessionStorage.setItem('pizza.newsPasta', '1'); } catch {} });
+$('#newsGo').addEventListener('click', () => { closeNews(); openPasta(); });
+function showNews() {
+  if (newsSeen || !PASTAS.length || !cfg.ordersOpen || document.querySelector('dialog[open]')) return;
+  newsSeen = true; news.showModal();
+}
+setTimeout(() => import('./pasta-sketch.js?v=41').then((m) => {
+  $('#pastaIco').src = m.renderPlate(240);
+  if (!newsSeen) { const im = $('#newsImg'); im.src = m.renderPlate(520); im.hidden = false; }
+  showNews();
+}).catch((e) => { console.warn('plate', e); showNews(); }), 900);
 $('#addPastaLink').addEventListener('click', openPasta);
 document.querySelectorAll('.more-pasta').forEach((b) => b.addEventListener('click', openPasta));
 pd.addEventListener('close', () => pastaSk?.pause());

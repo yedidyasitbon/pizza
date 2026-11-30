@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=40">
+  <link rel="stylesheet" href="css/style.css?v=41">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -191,6 +191,21 @@
   <span>פיצה ביתית · <span id="footDate"></span></span>
 </footer>
 
+<dialog class="news-dialog" id="newsDlg" aria-label="חדש: פסטות">
+  <button type="button" class="pd-x" id="newsX" aria-label="סגירה">×</button>
+  <div class="news-img"><img id="newsImg" alt="צלחת עם שלוש הפסטות" hidden></div>
+  <div class="news-body">
+    <p class="eyebrow">חדש באתר</p>
+    <h2 class="display sm">עכשיו גם פסטות</h2>
+    <p class="news-txt">פנה מוקפצת במחבת ברוטב לבחירה, בקופסה עגולה עם מכסה. אפשר עם הפיצה או בלעדיה.</p>
+    <ul class="news-list" id="newsList"></ul>
+    <div class="done-actions">
+      <button type="button" class="btn btn-fire" id="newsGo">להזמנת פסטה</button>
+      <button type="button" class="btn btn-line" id="newsLater">אחר כך</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="pasta-dialog" id="pastaDlg" aria-label="הכנת פסטה">
   <button type="button" class="pd-x" id="pdClose" aria-label="סגירה">×</button>
   <div class="pd-stage"><canvas id="pastaCanvas" aria-label="הדמיה של הכנת הפסטה"></canvas><div class="pd-cap" id="pdCap"></div></div>
@@ -228,7 +243,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=40"></script>
-<script type="module" src="js/app.js?v=40"></script>
+<script src="js/config.js?v=41"></script>
+<script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>
