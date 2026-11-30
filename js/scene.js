@@ -1584,6 +1584,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     viewNow = VIEW_BOX;
     steam();
     await slicePizza();
+    onStage('sliced');                 // רגע טוב לתמונה של הפיצה עצמה (לסל)
     await closeBox();
     controls.enabled = true; FF = false;
     state = 'baked'; onStage('done');
@@ -1684,7 +1685,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     ]);
     lid.rotation.x = 0;
     let view = v1;
-    while (pile.length > 4) scene.remove(pile.shift());
+    syncPile(Math.min(MAX_PILE, Math.max(1, stack.pizzas)) - 1);
     if (pile.length) {
       const n = pile.length, top = n * BOX_H;
       pile.forEach((b, i) => { b.visible = true; b.position.set(-7, i * BOX_H, 0); labelBox(b, boxName || b.userData.label); });
@@ -1700,6 +1701,60 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     }
     if (!FF) setView(view); else { camera.position.copy(view.pos); controls.target.copy(view.target); controls.update(); }
     viewNow = view;
+    stackReady = true;
+    await layoutStack(!FF);
+  }
+
+  /* ---------- ערימה שמשקפת את הסל: מגשים למטה, קופסאות פסטה מעליהם ---------- */
+  const MAX_PILE = 8, MAX_PASTA = 8;
+  const stack = { pizzas: 0, pastas: [], make: null, boxH: 0.75, r: 0.905 };
+  let stackReady = false, stackBusy = null;
+  const pastaG = new THREE.Group(); scene.add(pastaG);
+  function syncPile(want) {
+    while (pile.length > want) scene.remove(pile.pop());
+    while (pile.length < want) { const b = makeBox(); b.userData.lid.rotation.x = 0; pile.push(b); }
+    pile.forEach((b, i) => { b.visible = true; b.position.set(0, i * BOX_H, 0); labelBox(b, boxName); });
+  }
+  // מקומות לקופסאות פסטה על המגש העליון: עד 4 בשכבה (2×2), ואז שכבה נוספת
+  const PASTA_SCALE = 0.85, PSLOT = { 1: [[0, 0]], 2: [[-0.85, 0], [0.85, 0]], 3: [[-0.85, 0.5], [0.85, 0.5], [0, -0.75]], 4: [[-0.85, 0.82], [0.85, 0.82], [-0.85, -0.82], [0.85, -0.82]] };
+  async function layoutStack(animate) {
+    if (!stackReady) return;
+    const n = Math.min(MAX_PILE, stack.pizzas);
+    syncPile(Math.max(0, n - 1));
+    pizzaBox.visible = n > 0;
+    if (n > 0) { pizzaBox.position.set(0, (n - 1) * BOX_H, 0); labelBox(pizzaBox, boxName); }
+    const base = n * BOX_H;
+    // קופסאות פסטה: משתמשים מחדש באלה שכבר יש לפי סוג הרוטב
+    const keys = stack.make ? stack.pastas.slice(0, MAX_PASTA) : [];
+    const old = [...pastaG.children], fresh = [];
+    const kids = keys.map((k) => {
+      const i = old.findIndex((o) => o.userData.k === k);
+      if (i >= 0) return old.splice(i, 1)[0];
+      const o = stack.make(k); o.userData.k = k; o.scale.setScalar(PASTA_SCALE); pastaG.add(o); fresh.push(o); return o;
+    });
+    old.forEach((o) => pastaG.remove(o));
+    const H = stack.boxH * PASTA_SCALE;
+    kids.forEach((o, i) => {
+      const layer = Math.floor(i / 4), inLayer = Math.min(4, keys.length - layer * 4), [x, z] = PSLOT[inLayer][i % 4];
+      o.userData.to = V(x, base + layer * H, z);
+      if (!fresh.includes(o) || !animate) o.position.copy(o.userData.to);
+      else o.position.set(x, o.userData.to.y + 2.5, z);
+    });
+    const top = base + (kids.length ? Math.ceil(kids.length / 4) * H : 0);
+    const view = stackView(Math.max(0, top - BOX_H));
+    if (animate) {
+      await Promise.all([
+        lookTween(curView(), view, 0.7),
+        ...fresh.map((o, j) => tween(0.55, (t) => { o.position.y = lerp(o.userData.to.y + 2.5, o.userData.to.y, t) + (t > 0.85 ? Math.sin((t - 0.85) / 0.15 * Math.PI) * 0.03 : 0); }, easeIn))
+      ]);
+    } else setView(view);
+    viewNow = view;
+  }
+  // נקרא מהאתר בכל שינוי בסל
+  function setStack(pizzas, pastas, make, dims) {
+    stack.pizzas = pizzas; stack.pastas = pastas || []; if (make) stack.make = make; if (dims) { stack.boxH = dims.h; stack.r = dims.r; }
+    if (!stackReady || state !== 'baked') return;
+    stackBusy = (stackBusy || Promise.resolve()).then(() => layoutStack(true));
   }
   function setBoxName(name) {
     boxName = (name || '').trim();
@@ -1718,7 +1773,8 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
   async function newPizza() {
     const old = pizza; state = 'intro';
     const bx = pizzaBox.visible;
-    const movers = bx ? [pizzaBox, ...pile] : [old];
+    stackReady = false;
+    const movers = bx ? [pizzaBox, ...pile, pastaG] : [old, pastaG];
     await Promise.all([
       lookTween(curView(), VIEW_BUILD, 0.8),
       tween(0.8, (t) => { movers.forEach((m) => { m.position.x = lerp(0, -7, t); }); }, easeIn)
@@ -1729,6 +1785,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       pile.forEach((b) => { b.visible = false; });
       pizzaBox = makeBox();
     } else scene.remove(old);
+    pastaG.clear(); pastaG.position.x = 0;
     pizza = buildPizza(); paintBake(0);
     pizza.position.x = 6; scene.add(pizza);
     pizza.userData.sauce.visible = false;
@@ -1802,7 +1859,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
   loop();
 
   return {
-    playIntro, skipIntro, fastForward, setBase, setToppings, bake, newPizza, snapshot, setBoxName,
+    playIntro, skipIntro, fastForward, setBase, setToppings, bake, newPizza, snapshot, setBoxName, setStack,
     get state() { return state; }
   };
 }

@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, saleMoves } from './common.js?v=37';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=39';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -282,8 +282,9 @@ function drawStatus() {
   let btns = '';
   if (late && status.openSale === wkKey) btns += `<button type="button" data-s="close-week">סגירת ההזמנות ל${esc(heDay(wk))} ${wk.getDate()}.${wk.getMonth() + 1}</button>`;
   else if (late) btns += `<button type="button" class="go" data-s="open-week">פתיחת הזמנות ל${esc(heDay(wk))} ${wk.getDate()}.${wk.getMonth() + 1}</button>`;
-  const ns = nextSale(), moved = saleMoves()[ymd(ns.regular)];
-  btns += `<button type="button" data-s="move">שינוי תאריך המכירה הקרובה</button>`;
+  // המכירה של השבוע (גם אם ההזמנות אליה כבר נסגרו) — אותה מזיזים
+  const ns = thisWeek(), moved = saleMoves()[ymd(ns.regular)];
+  btns += `<button type="button" data-s="move">שינוי תאריך המכירה של ${esc(heDay(ns.date))} ${ns.date.getDate()}.${ns.date.getMonth() + 1}</button>`;
   if (moved) btns += `<button type="button" data-s="unmove">החזרה ל${esc(heDay(ns.regular))} ${ns.regular.getDate()}.${ns.regular.getMonth() + 1}</button>`;
   btns += `<div class="mv" hidden><label>המכירה של ${esc(heDate(ns.date))} תעבור ל־<input type="date" id="mvDate" value="${ymd(ns.date)}" min="${ymd(new Date())}"></label>
     <button type="button" class="go" data-s="move-save">שמירה</button><button type="button" data-s="move-cancel">ביטול</button>
@@ -308,7 +309,7 @@ $('#status').addEventListener('click', async (e) => {
   if (a === 'move' || a === 'move-cancel') { $('#status .mv').hidden = a === 'move-cancel'; return; }
   let patch;
   if (a === 'move-save' || a === 'unmove') {
-    const ns = nextSale(), to = a === 'unmove' ? ymd(ns.regular) : $('#mvDate').value;
+    const ns = thisWeek(), to = a === 'unmove' ? ymd(ns.regular) : $('#mvDate').value;
     if (!to) return;
     if (to === ymd(ns.date)) { $('#status .mv').hidden = true; return; }
     if (!confirm(`להעביר את המכירה של ${heDate(ns.date)} ל${heDate(fromYmd(to))}?\nכל ההזמנות שכבר נכנסו יעברו לתאריך החדש.`)) return;

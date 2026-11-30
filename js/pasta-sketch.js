@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sceneKit } from './scene.js?v=37';
+import { sceneKit } from './scene.js?v=39';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -89,6 +89,57 @@ function mushGeo() {
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+
+/* ---------- קופסת קרטון עגולה ומכסה שקוף (משותף להנפשה ולערימה באתר) ---------- */
+const BOXH = 0.58;
+const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+function buildBowl(g) {
+    const kOut = std({ map: tex(kraftCanvas(false), { repeat: [3, 1] }), roughness: 0.92 });
+    const kIn = std({ map: tex(kraftCanvas(true), { repeat: [3, 1] }), roughness: 0.95, side: THREE.BackSide });
+    const prof = [[0.001, 0], [0.74, 0], [0.76, 0.012], [0.88, BOXH], [0.905, BOXH + 0.012]].map(([x, y]) => new THREE.Vector2(x, y));
+    g.add(mesh(new THREE.LatheGeometry(prof, 96), kOut));
+    const inner = [[0.001, 0.025], [0.735, 0.025], [0.865, BOXH]].map(([x, y]) => new THREE.Vector2(x, y));
+    g.add(mesh(new THREE.LatheGeometry(inner, 96), kIn));
+    const rim = mesh(new THREE.TorusGeometry(0.888, 0.018, 10, 96), kOut); rim.rotation.x = Math.PI / 2; rim.position.y = BOXH + 0.004; g.add(rim);
+}
+function buildLid(g, cheap) {
+    // מכסה PET: חצאית שנצמדת על שפת הקערה, טבעת נעילה, וכיפה נמוכה וחלקה
+    const prof = [[0.925, -0.055], [0.93, -0.01], [0.94, 0.012], [0.925, 0.03], [0.9, 0.026], [0.885, 0.04], [0.87, 0.062]];
+    for (let i = 1; i <= 14; i++) { const u = i / 14, r = 0.86 * (1 - u); prof.push([Math.max(0.001, r), 0.062 + 0.1 * Math.sqrt(1 - Math.pow(1 - u, 2)) * (1 - 0.15 * u) ]); }
+    const geo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 128);
+    // שקוף עם שבירת אור והשתקפות — כמו פלסטיק אמיתי
+    const clear = cheap
+      // בערימה באתר: בלי שבירת אור (כבד בטלפון), רק שקיפות והשתקפות
+      ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.22, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false })
+      : new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.03, transmission: 1, thickness: 0.04, ior: 1.57,
+      specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2, transparent: true, opacity: 1, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(geo, clear));
+    // קצוות הפלסטיק נראים לבנבנים (עובי החומר)
+    const edgeMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f2ee, roughness: 0.15, transparent: true, opacity: 0.38, clearcoat: 1, depthWrite: false });
+    const rimA = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.011, 8, 128), edgeMat); rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.014; g.add(rimA);
+    const rimB = new THREE.Mesh(new THREE.TorusGeometry(0.926, 0.006, 6, 128), edgeMat); rimB.rotation.x = Math.PI / 2; rimB.position.y = -0.055; g.add(rimB);
+    const rimC = new THREE.Mesh(new THREE.TorusGeometry(0.875, 0.006, 6, 128), edgeMat); rimC.rotation.x = Math.PI / 2; rimC.position.y = 0.05; g.add(rimC);
+}
+
+/* קופסת פסטה סגורה ומלאה, לערימה שבסצנת הפיצה */
+const PB_MAT = {};
+export const PASTA_BOX = { h: BOXH + 0.17, r: 0.905 };
+export function makePastaBox(k) {
+  const s = SAUCES[k] || SAUCES.rosa;
+  R = rng(k.length * 31 + 5);
+  const g = new THREE.Group();
+  buildBowl(g);
+  const lid = new THREE.Group(); lid.position.y = BOXH + 0.01; buildLid(lid, true); g.add(lid);
+  const mat = PB_MAT[k] ||= new THREE.MeshPhysicalMaterial({ map: tex(sauceCanvas(s)), roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 0.7, ...(k === 'cream' ? { color: 0xf3dfb0 } : {}) });
+  const N = 70, im = new THREE.InstancedMesh(penneGeo(), mat, N), d = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const a = R() * 6.28, r = Math.sqrt(R()) * 0.62, y = 0.1 + R() * 0.3 + (1 - r / 0.62) * 0.12;
+    d.position.set(Math.cos(a) * r, y, Math.sin(a) * r); d.rotation.set(rnd(-0.35, 0.35), R() * 6.28, rnd(-0.4, 0.4), 'YXZ'); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  }
+  im.castShadow = true; g.add(im);
   return g;
 }
 
@@ -189,33 +240,11 @@ export function createPastaSketch(canvas) {
   const STREAM_N = streamGeo.index.count;
 
   /* קופסת קרטון עגולה עם מכסה שקוף */
-  const BOX0 = V(2.55, 0, 0.35), BOXH = 0.58;
+  const BOX0 = V(2.55, 0, 0.35);
   const box = new THREE.Group(); scene.add(box);
-  {
-    const kOut = std({ map: tex(kraftCanvas(false), { repeat: [3, 1] }), roughness: 0.92 });
-    const kIn = std({ map: tex(kraftCanvas(true), { repeat: [3, 1] }), roughness: 0.95, side: THREE.BackSide });
-    const prof = [[0.001, 0], [0.74, 0], [0.76, 0.012], [0.88, BOXH], [0.905, BOXH + 0.012]].map(([x, y]) => new THREE.Vector2(x, y));
-    box.add(mesh(new THREE.LatheGeometry(prof, 96), kOut));
-    const inner = [[0.001, 0.025], [0.735, 0.025], [0.865, BOXH]].map(([x, y]) => new THREE.Vector2(x, y));
-    box.add(mesh(new THREE.LatheGeometry(inner, 96), kIn));
-    const rim = mesh(new THREE.TorusGeometry(0.888, 0.018, 10, 96), kOut); rim.rotation.x = Math.PI / 2; rim.position.y = BOXH + 0.004; box.add(rim);
-  }
+  buildBowl(box);
   const lid = new THREE.Group(); scene.add(lid);
-  {
-    // מכסה PET: חצאית שנצמדת על שפת הקערה, טבעת נעילה, וכיפה נמוכה וחלקה
-    const prof = [[0.925, -0.055], [0.93, -0.01], [0.94, 0.012], [0.925, 0.03], [0.9, 0.026], [0.885, 0.04], [0.87, 0.062]];
-    for (let i = 1; i <= 14; i++) { const u = i / 14, r = 0.86 * (1 - u); prof.push([Math.max(0.001, r), 0.062 + 0.1 * Math.sqrt(1 - Math.pow(1 - u, 2)) * (1 - 0.15 * u) ]); }
-    const geo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 128);
-    // שקוף עם שבירת אור והשתקפות — כמו פלסטיק אמיתי
-    const clear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.03, transmission: 1, thickness: 0.04, ior: 1.57,
-      specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2, transparent: true, opacity: 1, side: THREE.DoubleSide });
-    lid.add(new THREE.Mesh(geo, clear));
-    // קצוות הפלסטיק נראים לבנבנים (עובי החומר)
-    const edgeMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f2ee, roughness: 0.15, transparent: true, opacity: 0.38, clearcoat: 1, depthWrite: false });
-    const rimA = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.011, 8, 128), edgeMat); rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.014; lid.add(rimA);
-    const rimB = new THREE.Mesh(new THREE.TorusGeometry(0.926, 0.006, 6, 128), edgeMat); rimB.rotation.x = Math.PI / 2; rimB.position.y = -0.055; lid.add(rimB);
-    const rimC = new THREE.Mesh(new THREE.TorusGeometry(0.875, 0.006, 6, 128), edgeMat); rimC.rotation.x = Math.PI / 2; rimC.position.y = 0.05; lid.add(rimC);
-  }
+  buildLid(lid, false);
 
   /* מגש פיצה סגור (רק כשיש גם פיצה בהזמנה) */
   const PBW = 3.45, PBH = 0.34;
