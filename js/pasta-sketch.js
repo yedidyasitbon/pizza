@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sceneKit } from './scene.js?v=34';
+import { sceneKit } from './scene.js?v=35';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -160,9 +160,15 @@ export function createPastaSketch(canvas) {
     const pb = mesh(new RoundedBoxGeometry(PBW, PBH, PBW, 2, 0.02), out); pb.position.y = PBH / 2; pbox.add(pb);
     const c = cnv(1024, 190), x = c.getContext('2d');
     x.fillStyle = '#121010'; x.beginPath(); x.roundRect(6, 6, 1012, 178, 34); x.fill();
-    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f6efe4'; x.font = '700 110px Assistant, sans-serif'; x.fillText('כהן', 512, 100);
     const st = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.232), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.45 }));
     st.position.set(0, PBH * 0.5, PBW / 2 + 0.003); pbox.add(st);
+    var setName = (name) => {
+      name = String(name || '').trim().slice(0, 14); st.visible = !!name; if (!name) return;
+      x.clearRect(0, 0, 1024, 190); x.fillStyle = '#121010'; x.beginPath(); x.roundRect(6, 6, 1012, 178, 34); x.fill();
+      x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f6efe4'; x.font = '700 110px Assistant, sans-serif'; x.fillText(name, 512, 100);
+      st.material.map.needsUpdate = true;
+    };
+    setName('');
   }
 
   /* ---------- חלקים: פנה, פטריות, עגבניות ---------- */
@@ -329,12 +335,13 @@ export function createPastaSketch(canvas) {
   new ResizeObserver(resize).observe(canvas); resize();
 
   let last = performance.now();
-  renderer.setAnimationLoop((now) => {
+  const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (playing) { T += dt; if (T >= END()) { T = END(); playing = false; onEnd?.(); } }
     apply(T);
     renderer.render(scene, camera);
-  });
+  };
+  renderer.setAnimationLoop(loop);
   let onEnd = null;
   setSauce('rosa'); apply(0);
 
@@ -343,6 +350,10 @@ export function createPastaSketch(canvas) {
     setPizza(v) { withPizza = v; },
     seek(t) { playing = false; T = t; },
     onEnd(fn) { onEnd = fn; },
+    setName(n) { setName(n); },
+    // עצירת הציור כשהחלון סגור (חוסך סוללה)
+    pause() { renderer.setAnimationLoop(null); },
+    resume() { last = performance.now(); resize(); renderer.setAnimationLoop(loop); },
     get t() { return T; }
   };
 }

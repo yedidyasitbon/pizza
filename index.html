@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=34">
+  <link rel="stylesheet" href="css/style.css?v=35">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -69,6 +69,7 @@
           <label class="field"><span>טלפון נייד</span><input data-to="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" dir="ltr"></label>
         </div>
         <button class="btn btn-fire" id="startBtn">להכין פיצה</button>
+        <button class="btn-pasta" id="pastaBtn" type="button">או להכין פסטה</button>
       </div>
 
       <!-- בנייה -->
@@ -127,9 +128,10 @@
 
       <div class="order-grid">
         <div class="cart-box">
-          <h3 class="box-title">המגשים</h3>
+          <h3 class="box-title">ההזמנה</h3>
           <ul class="cart" id="cart"></ul>
           <p class="cart-empty" id="cartEmpty">עוד לא נאפה מגש. <a href="#studio">מכינים אחד למעלה</a></p>
+          <button type="button" class="add-pasta" id="addPastaLink">+ הוספת פסטה</button>
           <div class="cart-total" id="cartTotal" hidden></div>
         </div>
 
@@ -182,6 +184,31 @@
   <span>פיצה ביתית · <span id="footDate"></span></span>
 </footer>
 
+<dialog class="pasta-dialog" id="pastaDlg" aria-label="הכנת פסטה">
+  <button type="button" class="pd-x" id="pdClose" aria-label="סגירה">×</button>
+  <div class="pd-stage"><canvas id="pastaCanvas" aria-label="הדמיה של הכנת הפסטה"></canvas><div class="pd-cap" id="pdCap"></div></div>
+  <div class="pd-body">
+    <div class="pd-pick">
+      <p class="eyebrow">פסטה פנה</p>
+      <h2 class="display sm">בוחרים רוטב</h2>
+      <div class="opts" id="pastaOpts" role="radiogroup" aria-label="רוטב"></div>
+      <div class="pd-foot">
+        <div class="qty pd-qty"><button type="button" id="pdPlus" aria-label="עוד אחת">+</button><span id="pdQ">1</span><button type="button" id="pdMinus" aria-label="אחת פחות">−</button></div>
+        <button type="button" class="btn btn-fire" id="pdAdd">הוספה לסל</button>
+      </div>
+    </div>
+    <div class="pd-done" hidden>
+      <p class="eyebrow">בקופסה</p>
+      <h2 class="display sm">כבר בסל ✓</h2>
+      <p class="pd-what" id="pdWhat"></p>
+      <div class="done-actions">
+        <a class="btn btn-fire" href="#order" id="pdGo">להשלמת ההזמנה</a>
+        <button type="button" class="btn btn-line" id="pdMore">פסטה נוספת</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="done-dialog" id="doneDialog">
   <div class="dd-in">
     <p class="eyebrow">תודה!</p>
@@ -194,7 +221,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=34"></script>
-<script type="module" src="js/app.js?v=34"></script>
+<script src="js/config.js?v=35"></script>
+<script type="module" src="js/app.js?v=35"></script>
 </body>
 </html>

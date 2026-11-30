@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=34';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=35';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=34');
+  const { createPizzaScene } = await import('./scene.js?v=35');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
 } catch (e) {
@@ -56,8 +56,12 @@ const saveCart = () => { try { sessionStorage.setItem('pizza.cart', JSON.stringi
 const baseById = (id) => cfg.bases.find((b) => b.id === id);
 const topById = (id) => cfg.toppings.find((t) => t.id === id);
 const topPrice = (id) => topById(id)?.price || EXTRA;
-const pizzaPrice = (p) => baseById(p.base).price + p.toppings.slice(FREE).reduce((s, id) => s + topPrice(id), 0);
-const pizzaDesc = (p) => (p.toppings.length ? p.toppings.map((id) => topById(id).name).join(' · ') : 'בלי תוספות');
+const PASTAS = cfg.pastas || [];
+const pastaById = (id) => PASTAS.find((x) => x.id === id) || PASTAS[0];
+const isPasta = (c) => c.type === 'pasta';
+const pizzaPrice = (p) => isPasta(p) ? pastaById(p.sauce).price : baseById(p.base).price + p.toppings.slice(FREE).reduce((s, id) => s + topPrice(id), 0);
+const pizzaDesc = (p) => isPasta(p) ? pastaById(p.sauce).desc : (p.toppings.length ? p.toppings.map((id) => topById(id).name).join(' · ') : 'בלי תוספות');
+const itemName = (c) => isPasta(c) ? `פסטה ${pastaById(c.sauce).name}` : `מגש ${baseById(c.base).name}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ---------- בסיס ---------- */
@@ -183,7 +187,7 @@ $('#bakeBtn').addEventListener('click', async () => {
   const pizza = { base: cur.base, toppings: [...cur.toppings].sort() };
   // נכנס לסל מיד — לא צריך לחכות לאפייה
   let img = scene ? scene.snapshot(240) : null;
-  let item = cart.find((c) => c.base === pizza.base && c.toppings.join() === pizza.toppings.join());
+  let item = cart.find((c) => !isPasta(c) && c.base === pizza.base && c.toppings.join() === pizza.toppings.join());
   if (item) item.qty++; else { item = { ...pizza, qty: 1, img, uid: Date.now() }; cart.push(item); }
   saveCart(); renderCart();
   toast('נוסף לסל');
@@ -221,22 +225,27 @@ async function startNext() {
 
 /* ---------- עגלה ---------- */
 const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#c99050"/><circle cx="32" cy="32" r="23" fill="#962515"/></svg>')}`;
-const count = () => cart.reduce((s, c) => s + c.qty, 0);
+const PASTA_IMG = {};
+const pastaImg = (id) => PASTA_IMG[id] ||= `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#b8865a"/><circle cx="32" cy="32" r="25" fill="#9c6c42"/><circle cx="32" cy="32" r="22" fill="${{ cream: '#e6d1a0', rosa: '#df7a3e', pesto: '#9aa64c' }[id] || '#df7a3e'}"/><g fill="none" stroke="#f3dca4" stroke-width="4" stroke-linecap="round" opacity=".75"><path d="M20 26l7 5M33 20l5 7M38 36l7 3M24 40l5-6M30 30l3 6"/></g></svg>`)}`;
+// מגשים בלבד (לפי זה מוגבלות השעות); כל הפריטים — לתג בסל
+const count = () => cart.reduce((s, c) => s + (isPasta(c) ? 0 : c.qty), 0);
+const pastaCount = () => cart.reduce((s, c) => s + (isPasta(c) ? c.qty : 0), 0);
 function renderCart() {
   $('#cart').innerHTML = cart.map((c, i) => `
     <li data-i="${i}">
-      <img src="${c.img || PLACEHOLDER}" alt="">
-      <div><div class="c-name">מגש ${esc(baseById(c.base).name)}</div><div class="c-desc">${esc(pizzaDesc(c))}</div></div>
+      <img src="${isPasta(c) ? pastaImg(c.sauce) : c.img || PLACEHOLDER}" alt="">
+      <div><div class="c-name">${esc(itemName(c))}</div><div class="c-desc">${esc(pizzaDesc(c))}</div></div>
       <div class="c-side">
         <div class="qty"><button type="button" data-a="plus" aria-label="עוד אחד">+</button><span>${c.qty}</span><button type="button" data-a="minus" aria-label="אחד פחות">−</button></div>
         <button type="button" class="c-del" data-a="del">הסרה</button>
       </div>
     </li>`).join('');
-  const n = count(), total = cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0);
-  $('#cartEmpty').hidden = n > 0;
-  $('#cartTotal').hidden = !n;
-  $('#cartTotal').innerHTML = `<span>${n} ${n === 1 ? 'מגש' : 'מגשים'}</span>${P ? `<b>${money(total)}</b>` : ''}`;
-  $('#cartBadge').hidden = !n; $('#cartBadge').textContent = n;
+  const n = count(), np = pastaCount(), all = n + np, total = cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0);
+  $('#cartEmpty').hidden = all > 0;
+  $('#cartTotal').hidden = !all;
+  const parts = [n && `${n} ${n === 1 ? 'מגש' : 'מגשים'}`, np && `${np} ${np === 1 ? 'פסטה' : 'פסטות'}`].filter(Boolean).join(' · ');
+  $('#cartTotal').innerHTML = `<span>${parts}</span>${P ? `<b>${money(total)}</b>` : ''}`;
+  $('#cartBadge').hidden = !all; $('#cartBadge').textContent = all;
   renderSlots();
 }
 $('#cart').addEventListener('click', (e) => {
@@ -301,9 +310,12 @@ form.addEventListener('submit', async (e) => {
     saleDate: saleKey, slot: v.slot,
     firstName: v.firstName.trim(), lastName: v.lastName.trim(), phone,
     payment: v.payment, notes: (v.notes || '').trim(),
-    pizzaCount: count(), total: P ? cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0) : '',
-    items: cart.map((c) => ({ base: baseById(c.base).name, toppings: c.toppings.map((id) => topById(id).name), qty: c.qty, price: pizzaPrice(c) })),
-    itemsText: cart.map((c) => `${c.qty}× ${baseById(c.base).name}${c.toppings.length ? ': ' + c.toppings.map((id) => topById(id).name).join(', ') : ''}`).join('\n'),
+    pizzaCount: count(), pastaCount: pastaCount(), total: P ? cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0) : '',
+    // פסטה נשמרת כפריט עם base = "פסטה <רוטב>" ובלי תוספות, כך שדף הניהול והגיליון מציגים אותה כמו מגש
+    items: cart.map((c) => isPasta(c)
+      ? { type: 'pasta', base: itemName(c), toppings: [], qty: c.qty, price: pizzaPrice(c) }
+      : { base: baseById(c.base).name, toppings: c.toppings.map((id) => topById(id).name), qty: c.qty, price: pizzaPrice(c) }),
+    itemsText: cart.map((c) => isPasta(c) ? `${c.qty}× ${itemName(c)}` : `${c.qty}× ${baseById(c.base).name}${c.toppings.length ? ': ' + c.toppings.map((id) => topById(id).name).join(', ') : ''}`).join('\n'),
     createdAt: new Date().toISOString()
   };
   try {
@@ -323,9 +335,10 @@ form.addEventListener('submit', async (e) => {
 function showDone(o, no) {
   $('#ddNo').textContent = `הזמנה מס׳ ${no} · ${heDate(saleDate)} בשעה ${o.slot}`;
   const amount = P ? ` ${money(o.total)}` : '';
+  const what = o.pizzaCount ? 'הפיצה' : 'הפסטה';
   $('#ddBody').innerHTML = o.payment === 'מזומן'
-    ? `<p>הפיצה תהיה מוכנה ב-${o.slot}. באים לאסוף בשעה הזו, ומשלמים במזומן באיסוף.</p>`
-    : `<p>הפיצה תהיה מוכנה ב-${o.slot}. באים לאסוף בשעה הזו.</p><div class="dd-pay"><div>להעביר${amount} ב${o.payment} למספר:</div>
+    ? `<p>${what} תהיה מוכנה ב-${o.slot}. באים לאסוף בשעה הזו, ומשלמים במזומן באיסוף.</p>`
+    : `<p>${what} תהיה מוכנה ב-${o.slot}. באים לאסוף בשעה הזו.</p><div class="dd-pay"><div>להעביר${amount} ב${o.payment} למספר:</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="big">${fmtPhone(cfg.payPhone)}</span><button type="button" class="copy" id="copyNum">העתקה</button></div>
         <div class="c-desc">כדאי לרשום בהעברה את השם.</div>
         ${o.payment === 'ביט' && cfg.bitLink ? `<a class="btn btn-fire btn-wide bit-go" href="${cfg.bitLink}" target="_blank" rel="noopener">לתשלום בביט${amount}</a>` : ''}
@@ -334,6 +347,54 @@ function showDone(o, no) {
   $('#doneDialog').showModal();
 }
 $('#ddClose').addEventListener('click', () => $('#doneDialog').close());
+
+/* ---------- פסטה: חלון על גבי האתר ---------- */
+const pd = $('#pastaDlg');
+let pastaSk = null, pastaSkP = null, pPick = PASTAS[1]?.id || PASTAS[0]?.id, pQ = 1;
+$('#pastaOpts').innerHTML = PASTAS.map((x) => `
+  <button type="button" class="opt" role="radio" data-id="${x.id}" aria-checked="${x.id === pPick}">
+    <span class="tick"></span>
+    <span><span class="opt-name">${esc(x.name)}</span><span class="opt-desc">${esc(x.desc)}</span></span>
+    <span class="opt-price">${P ? money(x.price) : ''}</span>
+  </button>`).join('');
+const hasPizza = () => count() > 0 || panel.dataset.mode !== 'intro';
+function playPasta() {
+  $('#pdCap').textContent = `פנה ${pastaById(pPick).name}`;
+  pastaSk?.play(pPick, hasPizza());
+}
+function pastaView(done) { $('.pd-pick').hidden = done; $('.pd-done').hidden = !done; }
+async function openPasta() {
+  if (!PASTAS.length) return;
+  if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
+  pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
+  pd.showModal();
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=35').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  await pastaSkP;
+  pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
+  playPasta();
+}
+$('#pastaBtn').addEventListener('click', openPasta);
+$('#addPastaLink').addEventListener('click', openPasta);
+pd.addEventListener('close', () => pastaSk?.pause());
+$('#pdClose').addEventListener('click', () => pd.close());
+pd.addEventListener('click', (e) => { if (e.target === pd) pd.close(); }); // לחיצה מחוץ לחלון
+$('#pastaOpts').addEventListener('click', (e) => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  pPick = b.dataset.id;
+  document.querySelectorAll('#pastaOpts .opt').forEach((x) => x.setAttribute('aria-checked', x === b));
+  playPasta();
+});
+$('#pdPlus').addEventListener('click', () => { pQ = Math.min(20, pQ + 1); $('#pdQ').textContent = pQ; });
+$('#pdMinus').addEventListener('click', () => { pQ = Math.max(1, pQ - 1); $('#pdQ').textContent = pQ; });
+$('#pdAdd').addEventListener('click', () => {
+  const item = cart.find((c) => isPasta(c) && c.sauce === pPick);
+  if (item) item.qty += pQ; else cart.push({ type: 'pasta', sauce: pPick, qty: pQ, uid: Date.now() });
+  saveCart(); renderCart(); toast('נוסף לסל');
+  $('#pdWhat').textContent = `${pQ > 1 ? pQ + ' × ' : ''}פסטה ${pastaById(pPick).name}${P ? ' · ' + money(pQ * pastaById(pPick).price) : ''}`;
+  pastaView(true);
+});
+$('#pdMore').addEventListener('click', () => { pQ = 1; $('#pdQ').textContent = pQ; pastaView(false); playPasta(); });
+$('#pdGo').addEventListener('click', () => pd.close());
 
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }

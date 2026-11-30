@@ -251,3 +251,32 @@ a { color: inherit; }
 /* גיבוי לדפדפנים ישנים: שום דבר לא יוצא לצדדים */
 .order, .how-sec, .foot { overflow-x: hidden; }
 .bit-go { display: flex; margin-top: 14px; text-decoration: none; }
+
+/* ===== פסטה ===== */
+.btn-pasta { all: unset; cursor: pointer; align-self: flex-start; margin-top: 14px; padding: 4px 2px; color: var(--muted); font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--line-2); transition: color .2s, border-color .2s; }
+.btn-pasta:hover, .btn-pasta:focus-visible { color: var(--ember-2); border-color: var(--ember-2); }
+.add-pasta { all: unset; cursor: pointer; display: inline-block; margin-top: 12px; color: var(--ember-2); font-size: 15px; font-weight: 700; }
+.add-pasta:hover { text-decoration: underline; }
+.pasta-dialog { border: 1px solid var(--line-2); padding: 0; border-radius: 6px; width: min(900px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: var(--card); color: var(--text);
+  box-shadow: 0 40px 120px -20px #000, 0 0 80px -30px rgba(232,105,43,.5); }
+.pasta-dialog[open] { display: grid; grid-template-columns: 1.25fr 1fr; }
+.pasta-dialog::backdrop { background: rgba(0,0,0,.75); backdrop-filter: blur(4px); }
+.pd-x { all: unset; cursor: pointer; position: absolute; top: 8px; inset-inline-end: 10px; z-index: 2; width: 36px; height: 36px; display: grid; place-items: center; font-size: 26px; color: var(--muted); border-radius: 50%; background: rgba(11,8,6,.6); }
+.pd-x:hover { color: var(--text); }
+.pd-stage { position: relative; min-height: 440px; background: #0b0806; }
+.pd-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pd-cap { position: absolute; bottom: 14px; inset-inline: 0; text-align: center; font-family: "Suez One", serif; font-size: 18px; color: var(--ember-2); text-shadow: 0 2px 12px #000; pointer-events: none; }
+.pd-body { padding: 28px 24px 24px; display: flex; flex-direction: column; justify-content: center; }
+.pd-body .display.sm { font-size: 34px; margin: 0 0 10px; }
+.pd-pick, .pd-done { display: flex; flex-direction: column; }
+.pd-pick[hidden], .pd-done[hidden] { display: none; }
+.pd-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.pd-foot .btn { align-self: auto; }
+.pd-qty button { width: 38px; height: 40px; }
+.pd-what { color: var(--muted); margin: 0 0 18px; }
+@media (max-width: 760px) {
+  .pasta-dialog[open] { grid-template-columns: 1fr; }
+  .pd-stage { min-height: 0; height: 42dvh; }
+  .pd-body { padding: 18px 16px 20px; }
+  .pd-body .display.sm { font-size: 28px; }
+}
