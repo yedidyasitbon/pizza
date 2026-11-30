@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=39';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=40';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=39');
+  const { createPizzaScene } = await import('./scene.js?v=40');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
 } catch (e) {
@@ -230,7 +230,7 @@ const PASTA_IMG = {};
 let pastaKit = null, pastaMod = null;
 function pastaReal() {
   if (pastaKit || !cart.some(isPasta)) return;
-  pastaKit = import('./pasta-sketch.js?v=39').then((m) => {
+  pastaKit = import('./pasta-sketch.js?v=40').then((m) => {
     pastaMod = m;
     for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
     renderCart();
@@ -386,15 +386,16 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=39').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=40').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
 }
 $('#pastaBtn').addEventListener('click', openPasta);
 // תמונת הכפתור: צלחת אמיתית בתלת־ממד (אחרי שהעמוד נטען). אם לא הצליח — נשאר האיור
-setTimeout(() => import('./pasta-sketch.js?v=39').then((m) => { $('#pastaIco').src = m.renderPlate(240); }).catch((e) => console.warn('plate', e)), 1200);
+setTimeout(() => import('./pasta-sketch.js?v=40').then((m) => { $('#pastaIco').src = m.renderPlate(240); }).catch((e) => console.warn('plate', e)), 1200);
 $('#addPastaLink').addEventListener('click', openPasta);
+document.querySelectorAll('.more-pasta').forEach((b) => b.addEventListener('click', openPasta));
 pd.addEventListener('close', () => pastaSk?.pause());
 $('#pdClose').addEventListener('click', () => pd.close());
 pd.addEventListener('click', (e) => { if (e.target === pd) pd.close(); }); // לחיצה מחוץ לחלון
