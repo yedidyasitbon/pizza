@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sceneKit } from './scene.js?v=35';
+import { sceneKit } from './scene.js?v=36';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -122,16 +122,71 @@ export function createPastaSketch(canvas) {
     const body = mesh(new THREE.LatheGeometry(pts, 96), std({ color: 0x29272a, metalness: 0.75, roughness: 0.42, envMapIntensity: 0.8 }));
     const floor = mesh(new THREE.CircleGeometry(0.975, 96), std({ color: 0x1d1b1d, metalness: 0.6, roughness: 0.55 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.051;
-    const neck = mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.5, 16), std({ color: 0x5a585b, metalness: 0.9, roughness: 0.35, envMapIntensity: 1 }));
-    neck.rotation.z = Math.PI / 2 + 0.18; neck.position.set(-1.42, 0.33, 0);
-    const grip = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15, 18), std({ color: 0x8d6440, roughness: 0.55 }));
-    grip.rotation.z = Math.PI / 2 + 0.18; grip.position.set(-2.2, 0.48, 0);
-    pan.add(body, floor, neck, grip);
+    // ידית: פלטה מסומרת לדופן, צוואר מתכת ואחיזת עץ — כולם על אותו קו
+    const steel = std({ color: 0x5a585b, metalness: 0.9, roughness: 0.35, envMapIntensity: 1 });
+    const between = (g, a, b) => { const o = mesh(g, steel); o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); return o; };
+    const A = V(-1.1, 0.2, 0), B = V(-1.62, 0.36, 0), C = V(-2.85, 0.66, 0);
+    const plate = mesh(new THREE.BoxGeometry(0.05, 0.2, 0.2), steel);
+    plate.position.set(-1.155, 0.19, 0); plate.rotation.z = -0.4;   // צמוד לדופן המשופעת
+    const neck = between(new THREE.CylinderGeometry(0.05, 0.06, A.distanceTo(B) + 0.04, 16), A, B);
+    const grip = between(new THREE.CylinderGeometry(0.075, 0.068, B.distanceTo(C), 20), B.clone().lerp(C, 0.02), C);
+    grip.material = std({ color: 0x8d6440, roughness: 0.55 });
+    const cap = mesh(new THREE.SphereGeometry(0.068, 16, 10), grip.material); cap.position.copy(C);
+    const ferrule = between(new THREE.CylinderGeometry(0.082, 0.082, 0.07, 20), B, B.clone().lerp(C, 0.06));
+    const rivets = [-0.055, 0.055].map((z) => { const r = mesh(new THREE.SphereGeometry(0.022, 10, 8), steel); r.position.set(-1.11, 0.2, z); return r; });
+    pan.add(body, floor, plate, neck, grip, cap, ferrule, ...rivets);
   }
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2, transparent: true }));
+  // רוטב במחבת: כתם לא עגול עם שוליים רכים, שמתפשט מנקודת הנפילה
+  const blob = (() => {
+    const c = cnv(512, 512), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512);
+    x.filter = 'blur(10px)'; x.fillStyle = '#fff'; x.beginPath();
+    for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, r = 200 + 22 * Math.sin(a * 3 + 1) + 14 * Math.sin(a * 7) + rnd(-6, 6); x.lineTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); }
+    x.fill();
+    for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = rnd(205, 235); x.beginPath(); x.arc(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, rnd(10, 22), 0, 7); x.fill(); }
+    return c;
+  })();
+  // שאריות אחרי הערבוב: פסים דקים ולא כתם מלא
+  const smear = (() => {
+    const c = cnv(512, 512), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512);
+    x.filter = 'blur(6px)'; x.strokeStyle = '#fff'; x.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { const r = rnd(60, 220), a = R() * 6.28; x.globalAlpha = rnd(0.25, 0.7); x.lineWidth = rnd(6, 22); x.beginPath(); x.arc(256, 256, r, a, a + rnd(0.4, 1.6)); x.stroke(); }
+    return c;
+  })();
+  const poolMat = new THREE.MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.18, transparent: true, alphaMap: tex(blob, { srgb: false }), depthWrite: false });
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), poolMat);
   pool.rotation.x = -Math.PI / 2; pool.position.y = 0.056; pool.receiveShadow = true; pan.add(pool);
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 3, 16, 1, true), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 0.6 }));
-  scene.add(stream);
+  const smearMat = new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.6, transparent: true, alphaMap: tex(smear, { srgb: false }), depthWrite: false });
+  const residue = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), smearMat);
+  residue.rotation.x = -Math.PI / 2; residue.position.y = 0.054; pan.add(residue);
+
+  // סיר רוטב קטן שנוטה ושופך
+  const SP = V(0.55, 1.75, -0.55);
+  const pot = new THREE.Group(); scene.add(pot);
+  {
+    const st = std({ color: 0xb9b6b2, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.2 });
+    const pr = [[0, 0], [0.3, 0], [0.33, 0.03], [0.34, 0.36], [0.365, 0.4], [0.35, 0.405], [0.32, 0.37], [0.31, 0.035], [0, 0.035]].map(([x, y]) => new THREE.Vector2(x, y));
+    const body = mesh(new THREE.LatheGeometry(pr, 48), st); body.position.y = -0.2; pot.add(body);
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(0.31, 40), poolMat.clone()); inner.material.alphaMap = null; inner.material.transparent = false;
+    inner.rotation.x = -Math.PI / 2; inner.position.y = 0.1; pot.add(inner); pot.userData.sauce = inner;
+    const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.9, 12), st); h.rotation.z = Math.PI / 2 - 0.25; h.position.set(-0.75, 0.25, 0); pot.add(h);
+  }
+  pot.position.copy(SP); pot.rotation.y = -0.6;
+  // זרם רוטב: צינור מעוקל מפי הסיר אל המחבת, נחשף מלמעלה למטה
+  const LIP = V(0.92, 1.95, -0.2), DROP = V(0.05, 0.08, 0.05);
+  const streamCurve = new THREE.CatmullRomCurve3([LIP, V(0.98, 1.6, -0.12), V(0.7, 0.9, -0.03), V(0.35, 0.4, 0.02), DROP]);
+  const SEG = 48, RS = 10;
+  const streamGeo = new THREE.TubeGeometry(streamCurve, SEG, 0.045, RS, false);
+  { // צר יותר למטה, כמו נוזל שנמתח
+    const p = streamGeo.attributes.position, tmp = V(0, 0, 0);
+    for (let i = 0; i < p.count; i++) {
+      const seg = Math.floor(i / (RS + 1)) / SEG, c = streamCurve.getPointAt(seg);
+      tmp.fromBufferAttribute(p, i).sub(c).multiplyScalar(1.15 - 0.45 * seg + 0.06 * Math.sin(seg * 40)); p.setXYZ(i, c.x + tmp.x, c.y + tmp.y, c.z + tmp.z);
+    }
+    streamGeo.computeVertexNormals();
+  }
+  const stream = new THREE.Mesh(streamGeo, new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 0.8 }));
+  stream.castShadow = true; scene.add(stream);
+  const STREAM_N = streamGeo.index.count;
 
   /* קופסת קרטון עגולה עם מכסה שקוף */
   const BOX0 = V(2.55, 0, 0.35), BOXH = 0.58;
@@ -147,9 +202,19 @@ export function createPastaSketch(canvas) {
   }
   const lid = new THREE.Group(); scene.add(lid);
   {
-    const prof = [[0.94, -0.05], [0.945, 0.0], [0.93, 0.02], [0.9, 0.03], [0.86, 0.05], [0.82, 0.075], [0.78, 0.08], [0.62, 0.085], [0.6, 0.1], [0.42, 0.105], [0.4, 0.115], [0.001, 0.118]].map(([x, y]) => new THREE.Vector2(x, y));
-    const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.3, clearcoat: 1, envMapIntensity: 2, side: THREE.DoubleSide, depthWrite: false });
-    const o = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), m); lid.add(o);
+    // מכסה PET: חצאית שנצמדת על שפת הקערה, טבעת נעילה, וכיפה נמוכה וחלקה
+    const prof = [[0.925, -0.055], [0.93, -0.01], [0.94, 0.012], [0.925, 0.03], [0.9, 0.026], [0.885, 0.04], [0.87, 0.062]];
+    for (let i = 1; i <= 14; i++) { const u = i / 14, r = 0.86 * (1 - u); prof.push([Math.max(0.001, r), 0.062 + 0.1 * Math.sqrt(1 - Math.pow(1 - u, 2)) * (1 - 0.15 * u) ]); }
+    const geo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 128);
+    // שקוף עם שבירת אור והשתקפות — כמו פלסטיק אמיתי
+    const clear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.03, transmission: 1, thickness: 0.04, ior: 1.57,
+      specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2, transparent: true, opacity: 1, side: THREE.DoubleSide });
+    lid.add(new THREE.Mesh(geo, clear));
+    // קצוות הפלסטיק נראים לבנבנים (עובי החומר)
+    const edgeMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f2ee, roughness: 0.15, transparent: true, opacity: 0.38, clearcoat: 1, depthWrite: false });
+    const rimA = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.011, 8, 128), edgeMat); rimA.rotation.x = Math.PI / 2; rimA.position.y = 0.014; lid.add(rimA);
+    const rimB = new THREE.Mesh(new THREE.TorusGeometry(0.926, 0.006, 6, 128), edgeMat); rimB.rotation.x = Math.PI / 2; rimB.position.y = -0.055; lid.add(rimB);
+    const rimC = new THREE.Mesh(new THREE.TorusGeometry(0.875, 0.006, 6, 128), edgeMat); rimC.rotation.x = Math.PI / 2; rimC.position.y = 0.05; lid.add(rimC);
   }
 
   /* מגש פיצה סגור (רק כשיש גם פיצה בהזמנה) */
@@ -217,7 +282,8 @@ export function createPastaSketch(canvas) {
     sauce = k; const s = SAUCES[k];
     coatMat.map?.dispose(); coatMat.map = tex(sauceCanvas(s)); coatMat.needsUpdate = true;
     pool.material.color.set(s.pool); pool.material.map?.dispose(); pool.material.map = tex(sauceCanvas(s)); pool.material.needsUpdate = true;
-    stream.material.color.set(s.pool);
+    stream.material.color.set(s.pool); pot.userData.sauce.material.color.set(s.pool);
+    smearMat.color.set(s.pool);
     mush.visible = s.extra === 'mush'; tom.visible = s.extra === 'tomato';
     TINT.set(s.pool).lerp(new THREE.Color('#ffffff'), 0.15);
   }
@@ -265,12 +331,24 @@ export function createPastaSketch(canvas) {
     const S = SAUCES[sauce];
     // מחבת ובריכת רוטב
     pan.matrixAutoUpdate = false; pan.matrix.copy(panPose(t)); pan.matrixWorldNeedsUpdate = true;
-    const g = easeOut(seg(t, TL.pour0 + 0.15, TL.pour1)), shrink = seg(t, TL.toss0, TL.fly1);
-    pool.scale.setScalar(Math.max(0.0001, g * (1 - 0.2 * shrink) * (1 - seg(t, TL.fly0, TL.fly1))));
-    pool.material.opacity = 0.96;
-    const sOn = t > TL.pour0 && t < TL.pour1;
-    stream.visible = sOn;
-    if (sOn) { const k = seg(t, TL.pour0, TL.pour1); stream.scale.set(1 - k * 0.6, 1, 1 - k * 0.6); stream.position.set(0.15, 1.56 + (k > 0.8 ? (k - 0.8) * 8 : 0), 0.05); }
+    // הרוטב מתפשט, ובערבוב נספג בפסטה — נשארים רק פסים דקים במחבת
+    const g = easeOut(seg(t, TL.pour0 + 0.2, TL.pour1 + 0.3)), mix = ease(seg(t, TL.toss0 + 0.2, TL.toss0 + 1.8));
+    pool.scale.setScalar(Math.max(0.0001, 0.25 + 0.75 * g));
+    pool.visible = mix < 1; poolMat.opacity = 0.97 * (1 - mix) * Math.min(1, g * 3);
+    residue.material.opacity = 0.75 * mix * (1 - 0.3 * seg(t, TL.fly0, TL.fly1));
+    // סיר: נכנס, נוטה, שופך ויוצא
+    const pin = ease(seg(t, TL.pour0 - 0.7, TL.pour0 - 0.1)), tilt = ease(seg(t, TL.pour0 - 0.25, TL.pour0 + 0.1)) * (1 - ease(seg(t, TL.pour1 - 0.15, TL.pour1 + 0.25)));
+    const pout = ease(seg(t, TL.pour1 + 0.2, TL.pour1 + 0.8));
+    pot.visible = pin > 0 && pout < 1;
+    // הסיר מסתובב סביב השפה שלו, כך שהזרם יוצא בדיוק משם
+    pot.rotation.set(0, -0.6, -1.05 * tilt); pot.position.set(0, 0, 0); pot.updateMatrixWorld();
+    const lipW = V(0.36, 0.2, 0).applyMatrix4(pot.matrixWorld);
+    pot.position.copy(LIP).sub(lipW).add(V((1 - pin) * 2.5 + pout * 2.5, (1 - pin) * 0.8 + pout * 0.8, 0));
+    // זרם: נחשף מפי הסיר כלפי מטה, ובסוף הזנב נופל
+    const head = seg(t, TL.pour0, TL.pour0 + 0.3), tail = seg(t, TL.pour1 - 0.2, TL.pour1 + 0.15);
+    stream.visible = head > 0 && tail < 1;
+    const s0 = Math.floor(tail * SEG) * RS * 6, s1 = Math.floor(head * SEG) * RS * 6;
+    streamGeo.setDrawRange(s0, Math.max(0, Math.min(STREAM_N, s1) - s0));
     coatMat.opacity = ease(seg(t, TL.toss0 - 0.1, TL.toss0 + 1.4));
     // גם הפנים של הפנה נצבע ברוטב
     pastaMat.color.set('#ffffff').lerp(TINT, coatMat.opacity);
@@ -356,4 +434,69 @@ export function createPastaSketch(canvas) {
     resume() { last = performance.now(); resize(); renderer.setAnimationLoop(loop); },
     get t() { return T; }
   };
+}
+
+/* ---------- תמונה קטנה לכפתור: צלחת עם שלוש הפסטות (מצוירת פעם אחת בתלת־ממד) ---------- */
+export function renderPlate(px = 240) {
+  R = rng(21);
+  const canvas = document.createElement('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(2); renderer.setSize(px, Math.round(px * 0.8), false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0xfff1de, 0x3a2414, 0.7));
+  const key = new THREE.DirectionalLight(0xffe7c8, 2.6); key.position.set(-2, 5, 3); scene.add(key);
+  const camera = new THREE.PerspectiveCamera(30, 1.25, 0.1, 50);
+  camera.position.set(0, 3.0, 3.9); camera.lookAt(0, -0.02, 0.05);
+
+  // קערה קרמית לבנה
+  const bowlPts = [[0, -0.32], [0.55, -0.32], [0.6, -0.3], [0.95, -0.12], [1.2, 0.14], [1.26, 0.18], [1.23, 0.2], [1.15, 0.12], [0.9, -0.1], [0.55, -0.24], [0, -0.24]];
+  const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts.map(([x, y]) => new THREE.Vector2(x, y)), 96),
+    new THREE.MeshPhysicalMaterial({ color: 0xf7f3ec, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide }));
+  scene.add(bowl);
+
+  const geo = penneGeo(), mg = mushGeo();
+  const dummy = new THREE.Object3D();
+  const keys = ['rosa', 'cream', 'pesto'];
+  keys.forEach((k, si) => {
+    const s = SAUCES[k];
+    const mat = new THREE.MeshPhysicalMaterial({ map: tex(sauceCanvas(s)), roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 0.7 });
+    if (k === 'cream') mat.color.set('#f3dfb0');
+    const N = 52, im = new THREE.InstancedMesh(geo, mat, N);
+    const a0 = Math.PI / 2 + si * (Math.PI * 2 / 3) - Math.PI / 3; // שלושה פלחים, אחד מהם מול המצלמה
+    const place = (o, lift = 0) => {
+      const a = a0 + rnd(0.12, Math.PI * 2 / 3 - 0.12), r = 0.1 + Math.sqrt(R()) * 0.64;
+      o.position.set(Math.cos(a) * r, -0.16 + (1 - r * r) * 0.3 + rnd(0, 0.1) + lift, Math.sin(a) * r);
+      return o;
+    };
+    for (let i = 0; i < N; i++) {
+      place(dummy); dummy.rotation.set(rnd(-0.35, 0.35), R() * 6.28, rnd(-0.4, 0.4), 'YXZ');
+      dummy.scale.setScalar(1.25); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+      im.setColorAt(i, new THREE.Color().setHSL(0, 0, rnd(0.88, 1.05)));
+    }
+    scene.add(im);
+    if (s.extra === 'mush') {
+      const m = new THREE.InstancedMesh(mg, std({ vertexColors: true, roughness: 0.5 }), 9);
+      for (let i = 0; i < 9; i++) { place(dummy, 0.1); dummy.rotation.set(-Math.PI / 2 + rnd(-0.5, 0.5), 0, R() * 6.28); dummy.scale.setScalar(1.15); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
+      scene.add(m);
+    }
+    if (s.extra === 'tomato') {
+      const m = new THREE.InstancedMesh(new RoundedBoxGeometry(0.09, 0.06, 0.08, 2, 0.02), new THREE.MeshPhysicalMaterial({ color: 0xb02a14, roughness: 0.3, clearcoat: 0.6 }), 12);
+      for (let i = 0; i < 12; i++) { place(dummy, 0.1); dummy.rotation.set(R() * 3, R() * 3, R() * 3); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
+      scene.add(m);
+    }
+    if (k === 'pesto') { // עלי בזיליקום
+      const leaf = new THREE.Shape(); leaf.moveTo(0, -0.09); leaf.quadraticCurveTo(0.07, 0, 0, 0.09); leaf.quadraticCurveTo(-0.07, 0, 0, -0.09);
+      const m = new THREE.InstancedMesh(new THREE.ShapeGeometry(leaf), new THREE.MeshPhysicalMaterial({ color: 0x3d6a1a, roughness: 0.4, clearcoat: 0.5, side: THREE.DoubleSide }), 7);
+      for (let i = 0; i < 7; i++) { place(dummy, 0.14); dummy.rotation.set(-Math.PI / 2 + rnd(-0.4, 0.4), 0, R() * 6.28); dummy.scale.setScalar(1.2); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
+      scene.add(m);
+    }
+  });
+  renderer.render(scene, camera);
+  const url = canvas.toDataURL('image/png');
+  scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
+  pm.dispose(); renderer.dispose(); renderer.forceContextLoss();
+  return url;
 }

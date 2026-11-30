@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=35">
+  <link rel="stylesheet" href="css/style.css?v=36">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -68,8 +68,13 @@
           </div>
           <label class="field"><span>טלפון נייד</span><input data-to="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" dir="ltr"></label>
         </div>
-        <button class="btn btn-fire" id="startBtn">להכין פיצה</button>
-        <button class="btn-pasta" id="pastaBtn" type="button">או להכין פסטה</button>
+        <div class="start-btns">
+          <button class="btn btn-fire" id="startBtn">להכין פיצה</button>
+          <button class="btn btn-fire btn-pasta" id="pastaBtn" type="button">
+            <img class="pasta-ico" id="pastaIco" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="72" height="58">
+            להכין פסטה
+          </button>
+        </div>
       </div>
 
       <!-- בנייה -->
@@ -221,7 +226,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=35"></script>
-<script type="module" src="js/app.js?v=35"></script>
+<script src="js/config.js?v=36"></script>
+<script type="module" src="js/app.js?v=36"></script>
 </body>
 </html>

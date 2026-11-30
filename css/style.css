@@ -253,8 +253,11 @@ a { color: inherit; }
 .bit-go { display: flex; margin-top: 14px; text-decoration: none; }
 
 /* ===== פסטה ===== */
-.btn-pasta { all: unset; cursor: pointer; align-self: flex-start; margin-top: 14px; padding: 4px 2px; color: var(--muted); font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--line-2); transition: color .2s, border-color .2s; }
-.btn-pasta:hover, .btn-pasta:focus-visible { color: var(--ember-2); border-color: var(--ember-2); }
+.start-btns { display: grid; gap: 12px; width: fit-content; min-width: 260px; }
+.start-btns .btn { align-self: stretch; }
+.btn-pasta { padding-block: 0; height: 56px; overflow: visible; color: #2a1608; background: linear-gradient(180deg, #f8ebc8, #e4c47e 75%); box-shadow: 0 0 0 1px rgba(255,236,190,.45) inset, 0 10px 30px -12px rgba(228,196,126,.7); }
+.btn-pasta:hover { box-shadow: 0 0 0 1px rgba(255,236,190,.6) inset, 0 12px 40px -8px rgba(228,196,126,.9); }
+.btn .pasta-ico { width: 96px; height: 77px; flex: none; margin-block: -14px -8px; margin-inline-start: -18px; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(26,12,5,.45)); }
 .add-pasta { all: unset; cursor: pointer; display: inline-block; margin-top: 12px; color: var(--ember-2); font-size: 15px; font-weight: 700; }
 .add-pasta:hover { text-decoration: underline; }
 .pasta-dialog { border: 1px solid var(--line-2); padding: 0; border-radius: 6px; width: min(900px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: var(--card); color: var(--text);
