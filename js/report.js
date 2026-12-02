@@ -1,4 +1,6 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=41';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=42';
+const FREE_PAY = 'ללא תשלום';                     // לעצמי / מתנה — לא נספר בסה״כ
+const PAYS = ['מזומן', 'ביט', 'פייבוקס', FREE_PAY];
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,8 +41,8 @@ function render(date) {
   const pizzas = orders.reduce((s, o) => s + Number(o.pizzaCount), 0);
   const pastas = orders.reduce((s, o) => s + pastaN(o), 0);
   const money = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
-  const byPay = {};
-  orders.forEach((o) => { byPay[o.payment] = (byPay[o.payment] || 0) + (Number(o.total) || 0); });
+  const byPay = {}, freeN = orders.filter((o) => o.payment === FREE_PAY).length;
+  orders.forEach((o) => { if (o.payment !== FREE_PAY) byPay[o.payment] = (byPay[o.payment] || 0) + (Number(o.total) || 0); });
 
   // מה צריך להכין: בסיסים ותוספות (לפי כמות)
   const prep = {};
@@ -56,7 +58,7 @@ function render(date) {
     <div class="tile"><b>${pizzas}</b><span>פיצות</span></div>
     ${pastas ? `<div class="tile"><b>${pastas}</b><span>פסטות</span></div>` : ''}
     <div class="tile"><b>${money ? money + ' ₪' : '—'}</b><span>סה״כ</span></div>
-    <div class="tile"><b style="font-size:16px;line-height:1.4">${Object.entries(byPay).map(([k, v]) => `${esc(k)}: ${v} ₪`).join('<br>') || '—'}</b><span>לפי תשלום</span></div>
+    <div class="tile"><b style="font-size:16px;line-height:1.4">${[...Object.entries(byPay).map(([k, v]) => `${esc(k)}: ${v} ₪`), ...(freeN ? [`ללא תשלום: ${freeN}`] : [])].join('<br>') || '—'}</b><span>לפי תשלום</span></div>
   </div>`;
   if (!orders.length) { $('#out').innerHTML = html + '<p class="empty">אין עדיין הזמנות לתאריך הזה.</p>'; return; }
 
@@ -81,7 +83,7 @@ function render(date) {
         <div class="no">#${o.orderNo}</div>
         <div><div class="who">${esc(o.firstName)} ${esc(o.lastName)}<a href="tel:${esc(o.phone)}">${esc(fmtPhone(o.phone))}</a></div>
           <ul class="items">${items}</ul>${o.notes ? `<div class="notes">${esc(o.notes)}</div>` : ''}</div>
-        <div class="pay"><b>${o.total ? esc(o.total) + ' ₪' : ''}</b>${esc(o.payment)}
+        <div class="pay"><b>${o.payment === FREE_PAY ? 'ללא תשלום' : o.total ? esc(o.total) + ' ₪' : ''}</b><select class="pay-sel" aria-label="אמצעי תשלום">${[...new Set([...PAYS, o.payment].filter(Boolean))].map((x) => `<option ${x === o.payment ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
           <div class="acts"><a class="wa" href="${waLink(o)}" target="_blank" rel="noopener">וואטסאפ: מוכנה</a><button type="button" data-act="edit">עריכה</button><button type="button" class="del" data-act="del">מחיקה</button></div></div>
       </div>`;
     }
@@ -156,6 +158,22 @@ function pastaN(o) { return (o.items || []).reduce((s, it) => s + (it.type === '
 const itemPrice = (it) => it.type === 'pasta' ? pastaOf(it).price : basePrice(it.base) + it.toppings.slice(FREE).reduce((s, n) => s + topPriceN(n), 0);
 let editing = null;
 
+/* ---------- שינוי מהיר של התשלום מהכרטיס ---------- */
+// "ללא תשלום" (לעצמי / מתנה): הסכום של ההזמנה יורד ל-0 ולא נספר בסה״כ
+$('#out').addEventListener('change', async (e) => {
+  const sel = e.target.closest('.pay-sel'); if (!sel) return;
+  const no = Number(sel.closest('.ord').dataset.no), o = orders.find((x) => Number(x.orderNo) === no); if (!o) return;
+  const payment = sel.value, items = o.items || [];
+  const full = items.length ? items.reduce((s, it) => s + (Number(it.qty) || 0) * itemPrice(it), 0) : Number(o.total) || 0;
+  const total = cfg.showPrices === false ? '' : payment === FREE_PAY ? 0 : (o.payment === FREE_PAY || !Number(o.total) ? full : o.total);
+  sel.disabled = true;
+  const order = { firstName: o.firstName, lastName: o.lastName, phone: String(o.phone).replace(/\D/g, ''), slot: o.slot, payment, notes: o.notes || '',
+    items, pizzaCount: o.pizzaCount, total, itemsText: o.itemsText };
+  const res = await adminEdit('update', o.saleDate || $('#date').value, no, $('#key').value.trim(), order).catch(() => ({ ok: false }));
+  if (!res.ok) { alert('לא נשמר: ' + (res.error || '')); sel.value = o.payment; sel.disabled = false; return; }
+  load(true);
+});
+
 $('#out').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const no = Number(b.closest('.ord').dataset.no);
@@ -184,7 +202,7 @@ function drawEdit() {
   const keep = f.querySelector('[name=firstName]') ? Object.fromEntries(['firstName', 'lastName', 'phone', 'slot', 'payment', 'notes'].map((k) => [k, f.elements[k].value])) : o;
   const opt = (arr, v) => arr.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const slots = [...new Set([...cfg.timeSlots, keep.slot])];
-  const pays = [...new Set(['מזומן', 'ביט', 'פייבוקס', keep.payment].filter(Boolean))];
+  const pays = [...new Set([...PAYS, keep.payment].filter(Boolean))];
   f.innerHTML = `<h3>${o.orderNo ? `עריכת הזמנה #${o.orderNo}` : `הזמנה ידנית · ${esc(heDate(fromYmd(o.saleDate)))}`}</h3>
     <div class="two"><label>שם פרטי<input name="firstName" value="${esc(keep.firstName)}"></label><label>שם משפחה<input name="lastName" value="${esc(keep.lastName)}"></label></div>
     <div class="two"><label>טלפון<input name="phone" dir="ltr" value="${esc(keep.phone)}"></label><label>שעת הכנה<select name="slot">${opt(slots, keep.slot)}</select></label></div>
@@ -207,11 +225,16 @@ function drawEdit() {
   sumEdit();
 }
 function sumEdit() {
+  if ($('#editForm').elements.payment?.value === FREE_PAY) {
+    const n0 = editing.items.reduce((s, it) => s + it.qty, 0);
+    $('#efSum').textContent = `${n0} פריטים · ללא תשלום`; return;
+  }
   const t = editing.items.reduce((s, it) => s + it.qty * itemPrice(it), 0);
   const n = editing.items.reduce((s, it) => s + (it.type === 'pasta' ? 0 : it.qty), 0);
   const np = editing.items.reduce((s, it) => s + (it.type === 'pasta' ? it.qty : 0), 0);
   $('#efSum').textContent = `${n} מגשים${np ? ` · ${np} פסטות` : ''} · ${t} ₪`;
 }
+$('#editForm').addEventListener('change', (e) => { if (e.target.name === 'payment') sumEdit(); });
 $('#editForm').addEventListener('input', (e) => {
   const box = e.target.closest('.it'); if (!box) return;
   const it = editing.items[Number(box.dataset.i)], f = e.target.dataset.f;
@@ -235,7 +258,7 @@ $('#editForm').addEventListener('click', async (e) => {
       firstName: el.firstName.value.trim(), lastName: el.lastName.value.trim(), phone, slot: el.slot.value,
       payment: el.payment.value, notes: el.notes.value.trim(), items,
       pizzaCount: items.reduce((s, it) => s + (it.type === 'pasta' ? 0 : it.qty), 0),
-      total: cfg.showPrices === false ? '' : items.reduce((s, it) => s + it.qty * it.price, 0),
+      total: cfg.showPrices === false ? '' : el.payment.value === FREE_PAY ? 0 : items.reduce((s, it) => s + it.qty * it.price, 0),
       itemsText: items.map((it) => `${it.qty}× ${it.base}${it.toppings.length ? ': ' + it.toppings.join(', ') : ''}`).join('\n')
     };
     e.target.disabled = true; e.target.textContent = 'שומר…';
