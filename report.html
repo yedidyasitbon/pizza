@@ -34,10 +34,15 @@
     .status .mv small { flex: 1 1 100%; opacity: .75; font-size: 13px; }
     @media print { .status { display: none; } }
     .note { background: #fff4e6; border: 1px solid #f0c9a0; padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; }
-    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 22px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 22px; }
     .tile { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
     .tile b { display: block; font-size: 28px; line-height: 1.1; }
     .tile span { color: var(--soft); font-size: 14px; }
+    .tile.exp input { width: 5.2ch; font: inherit; font-size: 28px; font-weight: 700; line-height: 1.1; color: #b3261e; background: transparent; border: 0; border-bottom: 2px dashed var(--line); padding: 0; -moz-appearance: textfield; }
+    .tile.exp input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .tile.exp input:focus { outline: none; border-bottom-color: var(--olive); }
+    .tile.exp label { cursor: text; display: block; }
+    .tile.net b { color: var(--olive); } .tile.net b.neg { color: #b3261e; }
     h2 { font-size: 20px; margin: 26px 0 10px; }
     .prep { display: flex; flex-wrap: wrap; gap: 8px; }
     .prep span { background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
@@ -124,7 +129,7 @@
 </div></header>
 <dialog id="editDlg"><form id="editForm" method="dialog"></form></dialog>
 <main class="wrap" id="out"></main>
-<script src="js/config.js?v=42"></script>
-<script type="module" src="js/report.js?v=42"></script>
+<script src="js/config.js?v=43"></script>
+<script type="module" src="js/report.js?v=43"></script>
 </body>
 </html>

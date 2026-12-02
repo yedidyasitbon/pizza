@@ -136,7 +136,8 @@ export function applyStatus(st = {}) {
 }
 export async function saveStatus(key, patch) {
   if (isLocal()) {
-    const { move, ...rest } = patch, st = { ...(await fetchStatus()), ...rest };
+    const { move, expense, ...rest } = patch, st = { ...(await fetchStatus()), ...rest };
+    if (expense) { st.expenses = { ...(st.expenses || {}) }; if (Number(expense.amount) > 0) st.expenses[expense.date] = Number(expense.amount); else delete st.expenses[expense.date]; }
     if (move) { st.moves = { ...(st.moves || {}) }; if (move.to && move.to !== move.regular) st.moves[move.regular] = move.to; else delete st.moves[move.regular]; }
     localStorage.setItem(STATUS_KEY, JSON.stringify(st));
     return { ok: true, ...st };

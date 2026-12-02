@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=42';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=43';
 const FREE_PAY = 'ללא תשלום';                     // לעצמי / מתנה — לא נספר בסה״כ
 const PAYS = ['מזומן', 'ביט', 'פייבוקס', FREE_PAY];
 
@@ -33,7 +33,9 @@ async function load(quiet = false) {
   }
 }
 
+let shownDate = null;
 function render(date) {
+  shownDate = date;
   const doneKey = `pizza.done.${date}`;
   const done = new Set(JSON.parse(store.get(doneKey) || '[]'));
   const pzKey = `pizza.donePz.${date}`;                       // סימון לכל פיצה בנפרד
@@ -57,7 +59,8 @@ function render(date) {
     <div class="tile"><b>${orders.length}</b><span>הזמנות</span></div>
     <div class="tile"><b>${pizzas}</b><span>פיצות</span></div>
     ${pastas ? `<div class="tile"><b>${pastas}</b><span>פסטות</span></div>` : ''}
-    <div class="tile"><b>${money ? money + ' ₪' : '—'}</b><span>סה״כ</span></div>
+    <div class="tile"><b>${money ? money + ' ₪' : '—'}</b><span>הכנסות</span></div>
+    ${expTiles(date, money)}
     <div class="tile"><b style="font-size:16px;line-height:1.4">${[...Object.entries(byPay).map(([k, v]) => `${esc(k)}: ${v} ₪`), ...(freeN ? [`ללא תשלום: ${freeN}`] : [])].join('<br>') || '—'}</b><span>לפי תשלום</span></div>
   </div>`;
   if (!orders.length) { $('#out').innerHTML = html + '<p class="empty">אין עדיין הזמנות לתאריך הזה.</p>'; return; }
@@ -291,6 +294,24 @@ $('#print').addEventListener('click', () => print());
 $('#csv').addEventListener('click', csv);
 /* ---------- פתיחה / סגירה של ההזמנות באתר ---------- */
 let status = {};
+/* ---------- הוצאות ונטו לכל מכירה (נשמר בגוגל) ---------- */
+function expTiles(date, income) {
+  const ex = Number(status.expenses?.[date]) || 0;
+  return `<div class="tile exp"><label><b><input type="number" inputmode="decimal" min="0" step="1" id="expIn" data-date="${esc(date)}" value="${ex || ''}" placeholder="0"> ₪</b><span>הוצאות <small id="expMsg"></small></span></label></div>
+    <div class="tile net"><b id="netVal" class="${income - ex < 0 ? 'neg' : ''}">${income - ex} ₪</b><span>נטו</span></div>`;
+}
+$('#out').addEventListener('change', async (e) => {
+  if (e.target.id !== 'expIn') return;
+  const inp = e.target, date = inp.dataset.date, amount = Math.max(0, Number(inp.value) || 0), msg = $('#expMsg');
+  msg.textContent = '· שומר…'; inp.disabled = true;
+  try {
+    const res = await saveStatus($('#key').value.trim(), { expense: { date, amount } });
+    if (!res.ok) throw new Error(res.error === 'KEY' ? 'סיסמה שגויה' : res.error);
+    if (!res.expenses) throw new Error('צריך לעדכן את הקוד בגוגל (Apps Script) לגרסה החדשה');
+    status = res; render(date);
+  } catch (err) { inp.disabled = false; msg.textContent = '· לא נשמר'; alert('ההוצאות לא נשמרו: ' + err.message); }
+});
+$('#out').addEventListener('keydown', (e) => { if (e.target.id === 'expIn' && e.key === 'Enter') e.target.blur(); });
 const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 function drawStatus() {
   applyStatus(status);
@@ -320,7 +341,10 @@ function drawStatus() {
 async function loadStatus() {
   try {
     const before = ymd(nextSaleDate());
+    const exBefore = JSON.stringify(status.expenses || {});
     status = await fetchStatus(); drawStatus(); setAddLabel();
+    // ההוצאות מגיעות עם הסטטוס — מציירים מחדש אם השתנו (ולא בזמן הקלדה)
+    if (shownDate && JSON.stringify(status.expenses || {}) !== exBefore && document.activeElement?.id !== 'expIn') render(shownDate);
     // אם המכירה הקרובה הוזזה — עוברים אליה (רק אם עדיין מוצג התאריך הרגיל)
     const now = ymd(nextSaleDate());
     if (now !== before && $('#date').value === before) { $('#date').value = now; load(true); }
