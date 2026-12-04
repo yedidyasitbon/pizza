@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=43">
+  <link rel="stylesheet" href="css/style.css?v=44">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -68,6 +68,10 @@
           </div>
           <label class="field"><span>טלפון נייד</span><input data-to="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" dir="ltr"></label>
         </div>
+        <section class="specials" id="specialsIntro" hidden>
+          <h2 class="group-title">המיוחדות שלנו</h2>
+          <div class="sp-cards" id="spCards"></div>
+        </section>
         <div class="start-btns">
           <button class="btn btn-fire" id="startBtn">להכין פיצה</button>
           <button class="btn btn-fire btn-pasta" id="pastaBtn" type="button">
@@ -79,11 +83,16 @@
 
       <!-- בנייה -->
       <div class="pane pane-build">
-        <section class="group">
+        <section class="group" id="spBuild" hidden>
+          <h2 class="group-title">מגש</h2>
+          <div class="opts" id="spOpts" role="radiogroup" aria-label="סוג מגש"></div>
+        </section>
+        <section class="group sp-info" id="spInfo" hidden></section>
+        <section class="group grp-custom">
           <h2 class="group-title">הבסיס</h2>
           <div class="opts" id="bases" role="radiogroup" aria-label="בסיס"></div>
         </section>
-        <section class="group">
+        <section class="group grp-custom">
           <h2 class="group-title">תוספות <span class="limit" id="topCount"></span></h2>
           <div class="opts" id="toppings"></div>
         </section>
@@ -243,7 +252,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=43"></script>
-<script type="module" src="js/app.js?v=43"></script>
+<script src="js/config.js?v=44"></script>
+<script type="module" src="js/app.js?v=44"></script>
 </body>
 </html>

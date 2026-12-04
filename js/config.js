@@ -42,6 +42,16 @@ window.PIZZA_CONFIG = {
     { id: "pesto", name: "שמנת פסטו",   desc: "רוטב שמנת ופסטו בזיליקום",    price: 25 }
   ],
 
+  // פיצות מיוחדות — מוכנות לבחירה, מחיר קבוע. live:false = מוצגות רק בקישור עם ?specials
+  specialsLive: false,
+  specials: [
+    { id: "rosaSweet",   name: "רוזה בטטה",   desc: "רוטב רוזה, מוצרלה, בולגרית, בטטה צלויה ועלי בזיליקום", sauce: "rosa", sauceName: "רוטב רוזה", toppings: ["feta", "sweetRoast", "basil"], price: 30 },
+    { id: "pestoConfit", name: "פסטו קונפי",  desc: "שמנת פסטו, מוצרלה, עגבניות שרי צלויות, שום קונפי ומוצרלה בייבי", sauce: "pesto", sauceName: "שמנת פסטו", toppings: ["tomRoast", "garlic", "babyMozz"], price: 30 },
+    { id: "fungi",       name: "פונגי ביאנקה", desc: "שמנת, אגוז מוסקט, בצל מקורמל ופטריות צלויות", sauce: "bianca", sauceName: "שמנת ואגוז מוסקט", toppings: ["caraOnion", "mush"], price: 30 }
+  ],
+  // שמות הרכיבים שקיימים רק בפיצות המיוחדות (לדף הניהול ולגיליון)
+  specialToppingNames: { sweetRoast: "בטטה צלויה", tomRoast: "עגבניות שרי צלויות", basil: "עלי בזיליקום", babyMozz: "מוצרלה בייבי", caraOnion: "בצל מקורמל" },
+
   // id באנגלית קשור לצורה התלת־ממדית — לא לשנות. שם, תיאור ומחיר אפשר לשנות
   // price = כמה עולה התוספת כשהיא מעבר לכלולות במגש
   toppings: [

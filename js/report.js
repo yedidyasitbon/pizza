@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=43';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=44';
 const FREE_PAY = 'ללא תשלום';                     // לעצמי / מתנה — לא נספר בסה״כ
 const PAYS = ['מזומן', 'ביט', 'פייבוקס', FREE_PAY];
 
@@ -158,7 +158,12 @@ const PASTAS = cfg.pastas || [];
 const pastaName = (p) => `פסטה ${p.name}`;
 const pastaOf = (it) => it.type === 'pasta' ? (PASTAS.find((p) => pastaName(p) === it.base) || { price: Number(it.price) || 0 }) : null;
 function pastaN(o) { return (o.items || []).reduce((s, it) => s + (it.type === 'pasta' ? Number(it.qty) || 0 : 0), 0); }
-const itemPrice = (it) => it.type === 'pasta' ? pastaOf(it).price : basePrice(it.base) + it.toppings.slice(FREE).reduce((s, n) => s + topPriceN(n), 0);
+// פיצות מיוחדות: נשמרות עם base = שם הפיצה ורשימת הרכיבים, במחיר קבוע
+const SPECIALS = cfg.specials || [];
+const SP_ON = cfg.specialsLive || /[?&]specials\b/.test(location.search);
+const spOf = (it) => SPECIALS.find((x) => x.name === it.base);
+const spTops = (sp) => sp.toppings.map((id) => cfg.toppings.find((t) => t.id === id)?.name || cfg.specialToppingNames?.[id] || id);
+const itemPrice = (it) => it.type === 'pasta' ? pastaOf(it).price : spOf(it) ? spOf(it).price : it.type === 'special' ? Number(it.price) || 0 : basePrice(it.base) + it.toppings.slice(FREE).reduce((s, n) => s + topPriceN(n), 0);
 let editing = null;
 
 /* ---------- שינוי מהיר של התשלום מהכרטיס ---------- */
@@ -195,7 +200,7 @@ function openEdit(o) {
     o, items: (o.items && o.items.length ? o.items : [{ base: cfg.bases[0].name, toppings: [], qty: Number(o.pizzaCount) || 1 }])
       // כל מגש בשורה משלו, כדי שאפשר יהיה לערוך כל פיצה בנפרד
       .flatMap((it) => it.type === 'pasta' ? [{ type: 'pasta', base: it.base, toppings: [], qty: Math.max(1, Number(it.qty) || 1), price: it.price }]
-        : Array.from({ length: Math.max(1, Number(it.qty) || 1) }, () => ({ base: it.base, toppings: [...(it.toppings || [])], qty: 1 })))
+        : Array.from({ length: Math.max(1, Number(it.qty) || 1) }, () => ({ ...(it.type === 'special' && { type: 'special', price: it.price }), base: it.base, toppings: [...(it.toppings || [])], qty: 1 })))
   };
   drawEdit();
   $('#editDlg').showModal();
@@ -215,10 +220,10 @@ function drawEdit() {
         <input type="number" min="1" max="20" data-f="qty" value="${it.qty}" aria-label="כמות">
         ${items.length > 1 ? '<button type="button" class="x" data-f="rm">הסרה</button>' : ''}</div>
     </div>` : `<div class="it" data-i="${i}">
-      <div class="it-h"><b class="it-n">מגש ${items.slice(0, i + 1).filter((x) => x.type !== 'pasta').length}</b><select data-f="base">${opt(cfg.bases.map((b) => b.name), it.base)}</select>
+      <div class="it-h"><b class="it-n">מגש ${items.slice(0, i + 1).filter((x) => x.type !== 'pasta').length}</b><select data-f="base">${opt([...new Set([...cfg.bases.map((b) => b.name), ...(SP_ON || it.type === 'special' ? SPECIALS.map((x) => x.name) : []), it.base])], it.base)}</select>
         <input type="number" min="1" max="20" data-f="qty" value="${it.qty}" aria-label="כמות">
         ${items.length > 1 ? '<button type="button" class="x" data-f="rm">הסרה</button>' : ''}</div>
-      <div class="tops">${cfg.toppings.map((t) => `<label><input type="checkbox" data-f="top" value="${esc(t.name)}" ${it.toppings.includes(t.name) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}</div>
+      ${it.type === 'special' ? `<div class="tops sp-tops">${esc(it.toppings.join(' · '))}</div>` : `<div class="tops">${cfg.toppings.map((t) => `<label><input type="checkbox" data-f="top" value="${esc(t.name)}" ${it.toppings.includes(t.name) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}</div>`}
     </div>`).join('')}
     <button type="button" class="add" data-f="add">+ עוד מגש</button>${PASTAS.length ? ' <button type="button" class="add" data-f="addPasta">+ פסטה</button>' : ''}
     <label>הערות<textarea name="notes" rows="2">${esc(keep.notes)}</textarea></label>
@@ -241,7 +246,13 @@ $('#editForm').addEventListener('change', (e) => { if (e.target.name === 'paymen
 $('#editForm').addEventListener('input', (e) => {
   const box = e.target.closest('.it'); if (!box) return;
   const it = editing.items[Number(box.dataset.i)], f = e.target.dataset.f;
-  if (f === 'base') it.base = e.target.value;
+  if (f === 'base') {
+    it.base = e.target.value;
+    const sp = spOf(it), was = it.type === 'special';
+    if (sp) { it.type = 'special'; it.toppings = spTops(sp); delete it.price; }
+    else if (was) { delete it.type; it.toppings = []; }
+    if (sp || was) return drawEdit();
+  }
   if (f === 'qty') it.qty = Math.max(1, Number(e.target.value) || 1);
   if (f === 'top') it.toppings = [...box.querySelectorAll('[data-f=top]:checked')].map((c) => c.value);
   sumEdit();
