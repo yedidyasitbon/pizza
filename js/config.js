@@ -43,7 +43,7 @@ window.PIZZA_CONFIG = {
   ],
 
   // פיצות מיוחדות — מוכנות לבחירה, מחיר קבוע. live:false = מוצגות רק בקישור עם ?specials
-  specialsLive: false,
+  specialsLive: true, 
   specials: [
     { id: "rosaSweet",   name: "רוזה בטטה",   desc: "רוטב רוזה, מוצרלה, בולגרית, בטטה צלויה ועלי בזיליקום", sauce: "rosa", sauceName: "רוטב רוזה", toppings: ["feta", "sweetRoast", "basil"], price: 30 },
     { id: "pestoConfit", name: "פסטו קונפי",  desc: "שמנת פסטו, מוצרלה, עגבניות שרי צלויות, שום קונפי ומוצרלה בייבי", sauce: "pesto", sauceName: "שמנת פסטו", toppings: ["tomRoast", "garlic", "babyMozz"], price: 30 },
