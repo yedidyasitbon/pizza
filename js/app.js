@@ -516,9 +516,9 @@ $('#pdAdd').addEventListener('click', () => {
 $('#pdMore').addEventListener('click', () => { pQ = 1; $('#pdQ').textContent = pQ; pastaView(false); playPasta(); });
 $('#pdGo').addEventListener('click', () => pd.close());
 
-/* ---------- קינוח: חלון עם צילומים ---------- */
+/* ---------- קינוח: קלצונה על צלחת, מסתובבת בתלת־ממד ---------- */
 const dd = $('#dessertDlg');
-let dQ = 1, dTimer = 0, dIdx = 0;
+let dSk = null, dSkP = null, dQ = 1;
 const dPick = () => DESSERTS[0];
 function dView(done) { $('.dd-pick').hidden = done; $('.dd-done').hidden = !done; }
 async function openDessert() {
@@ -529,17 +529,16 @@ async function openDessert() {
   $('#ddsDesc').innerHTML = `${esc(x.desc)}${P ? ` · <b>${money(x.price)}</b>` : ''}`;
   dQ = 1; $('#ddsQ').textContent = dQ; dView(false);
   if (!dd.open) dd.showModal();
-  // הצילומים מתחלפים בעדינות, כאילו הצלחת מסתובבת
-  const ph = [...dd.querySelectorAll('.dd-photos img')];
-  clearInterval(dTimer);
-  dTimer = setInterval(() => { ph[dIdx].classList.remove('on'); dIdx = (dIdx + 1) % ph.length; ph[dIdx].classList.add('on'); }, 2600);
+  if (!dSkP) dSkP = import('./dessert-sketch.js?v=48').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
+  await dSkP;
+  dSk?.resume();
 }
 if (DESSERTS.length) {
   $('#dessertBtn').hidden = false; $('#addDessertLink').hidden = false;
   $('#dessertBtn').addEventListener('click', openDessert);
   $('#addDessertLink').addEventListener('click', openDessert);
 }
-dd.addEventListener('close', () => clearInterval(dTimer));
+dd.addEventListener('close', () => dSk?.pause());
 $('#ddsClose').addEventListener('click', () => dd.close());
 dd.addEventListener('click', (e) => { if (e.target === dd) dd.close(); });
 $('#ddsPlus').addEventListener('click', () => { dQ = Math.min(20, dQ + 1); $('#ddsQ').textContent = dQ; });
