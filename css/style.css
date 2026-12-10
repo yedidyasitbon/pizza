@@ -323,3 +323,11 @@ a { color: inherit; }
 .news-list li div { display: grid; }
 .news-list li small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .news-list li span { align-self: center; padding-inline-start: 10px; }
+
+/* ---------- קינוח ---------- */
+.btn-dessert { padding-block: 0; height: 56px; overflow: visible; color: #fbe9d4; background: linear-gradient(180deg, #6a3a20, #3f1d0d 80%); box-shadow: 0 0 0 1px rgba(255,210,170,.25) inset, 0 10px 30px -12px rgba(120,60,25,.8); }
+.btn-dessert:hover { box-shadow: 0 0 0 1px rgba(255,210,170,.4) inset, 0 12px 40px -8px rgba(150,75,30,.9); }
+.btn .dessert-ico { width: 84px; height: 84px; flex: none; margin-block: -16px -12px; margin-inline-start: -16px; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); }
+.ask-img { aspect-ratio: 16 / 10; }
+.ask-img img { width: 72%; border-radius: 50%; }
+#ddsDesc { margin: 0 0 14px; }

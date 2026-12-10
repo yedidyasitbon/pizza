@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=45">
+  <link rel="stylesheet" href="css/style.css?v=46">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -77,6 +77,10 @@
           <button class="btn btn-fire btn-pasta" id="pastaBtn" type="button">
             <img class="pasta-ico" id="pastaIco" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="72" height="58">
             להכין פסטה
+          </button>
+          <button class="btn btn-fire btn-dessert" id="dessertBtn" type="button" hidden>
+            <img class="dessert-ico" src="images/desserts/calzone.webp" alt="" width="72" height="72">
+            הוספת קינוח
           </button>
         </div>
       </div>
@@ -148,6 +152,7 @@
           <ul class="cart" id="cart"></ul>
           <p class="cart-empty" id="cartEmpty">עוד לא נאפה מגש. <a href="#studio">מכינים אחד למעלה</a></p>
           <button type="button" class="add-pasta" id="addPastaLink">+ הוספת פסטה</button>
+          <button type="button" class="add-pasta" id="addDessertLink" hidden>+ הוספת קינוח</button>
           <div class="cart-total" id="cartTotal" hidden></div>
         </div>
 
@@ -240,6 +245,45 @@
   </div>
 </dialog>
 
+<dialog class="pasta-dialog" id="dessertDlg" aria-label="הכנת קינוח">
+  <button type="button" class="pd-x" id="ddsClose" aria-label="סגירה">×</button>
+  <div class="pd-stage"><canvas id="dessertCanvas" aria-label="הדמיה של הכנת הקלצונה"></canvas><div class="pd-cap" id="ddsCap"></div></div>
+  <div class="pd-body">
+    <div class="dd-pick">
+      <p class="eyebrow">קינוח מהטאבון</p>
+      <h2 class="display sm" id="ddsName"></h2>
+      <p class="pd-what" id="ddsDesc"></p>
+      <div class="pd-foot">
+        <div class="qty pd-qty"><button type="button" id="ddsPlus" aria-label="עוד אחד">+</button><span id="ddsQ">1</span><button type="button" id="ddsMinus" aria-label="אחד פחות">−</button></div>
+        <button type="button" class="btn btn-fire" id="ddsAdd">הוספה לסל</button>
+      </div>
+    </div>
+    <div class="dd-done" hidden>
+      <p class="eyebrow">מתוק</p>
+      <h2 class="display sm">כבר בסל ✓</h2>
+      <p class="pd-what" id="ddsWhat"></p>
+      <div class="done-actions">
+        <a class="btn btn-fire" href="#order" id="ddsGo">להשלמת ההזמנה</a>
+        <button type="button" class="btn btn-line" id="ddsMore">עוד קינוח</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="news-dialog" id="dessertAsk" aria-label="להוסיף קינוח?">
+  <button type="button" class="pd-x" id="askX" aria-label="סגירה">×</button>
+  <div class="news-img ask-img"><img src="images/desserts/calzone.webp" alt="קלצונה שוקולד"></div>
+  <div class="news-body">
+    <p class="eyebrow">רגע לפני הסוף</p>
+    <h2 class="display sm">משהו מתוק?</h2>
+    <p class="news-txt" id="askTxt"></p>
+    <div class="done-actions">
+      <button type="button" class="btn btn-fire" id="askAdd">להוספת קינוח</button>
+      <button type="button" class="btn btn-line" id="askNo">לא תודה</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="done-dialog" id="doneDialog">
   <div class="dd-in">
     <p class="eyebrow">תודה!</p>
@@ -252,7 +296,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=45"></script>
-<script type="module" src="js/app.js?v=45"></script>
+<script src="js/config.js?v=46"></script>
+<script type="module" src="js/app.js?v=46"></script>
 </body>
 </html>
