@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sceneKit } from './scene.js?v=46';
+import { sceneKit } from './scene.js?v=47';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

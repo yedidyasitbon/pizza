@@ -1,44 +1,36 @@
 /* =========================================================
-   קינוח: קלצונה שוקולד — בצק, מילוי שוקולד, קיפול וסגירה,
-   טאבון, ואחרי האפייה סירופ שוקולד ואבקת סוכר.
-   הכול מחושב לפי הזמן t, כך שאפשר לקפוץ לכל רגע (seek)
+   קינוח: קלצונה שוקולד על צלחת — מסתובבת לאט בתלת־ממד.
+   צורה של חצי סהר, שוליים מקופלים כמו חבל, בצק זהוב עם כתמי אפייה,
+   הרבה אבקת סוכר ופסי סירופ שוקולד מבריקים שמצטלבים
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sceneKit } from './scene.js?v=46';
+import { sceneKit } from './scene.js?v=47';
 
 const { tex, std, cnv, spot, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const lerp = (a, b, t) => a + (b - a) * t;
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-const seg = (t, a, b) => clamp01((t - a) / (b - a));
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const R = rng(11);
+let R = rng(5);
 const rnd = (a, b) => a + R() * (b - a);
 
-/* ---------- ציר הזמן ---------- */
-const T = {
-  drop: [0, 0.9], flat: [0.9, 1.9], choc: [2.0, 4.1], fold: [4.2, 5.7], puff: [5.6, 6.2], crimp: [6.2, 7.4],
-  ovenIn: [7.5, 8.7], bake: [8.7, 11.0], ovenOut: [11.0, 12.2], sugar: [12.4, 14.4], syrup: [14.4, 16.6], end: 17.6
-};
-export const STEPS = [
-  [0, 'כדור בצק'], [2.0, 'מילוי שוקולד'], [4.2, 'מקפלים וסוגרים'], [7.5, 'לטאבון'],
-  [12.4, 'אבקת סוכר'], [14.4, 'סירופ שוקולד'], [16.8, 'בתיאבון']
-];
-
-/* ---------- צורת הקלצונה: חצי עיגול תפוח, עגול בקפל ושטוח בשוליים הסגורים ---------- */
-const RAD = 1, ZS = 0.92, H = 0.5;
-function heightAt(x, z) {
-  const r2 = (x * x) / (RAD * RAD) + (z * z) / (RAD * ZS * RAD * ZS);
-  return H * Math.pow(Math.max(0, 1 - r2), 0.42) * Math.sqrt(clamp01(z / 0.26));
+/* ---------- צורה: a לאורך הקשת (0..π), v מהקפל (0) אל השוליים הסגורים (1) ---------- */
+const H = 0.5, ZOFF = 0.5;
+const outer = (a) => [Math.cos(a) * 1.0, Math.sin(a) * 0.95];
+const inner = (a) => [Math.cos(a) * 0.94, Math.sin(a) * 0.2];       // הקפל מתעקל פנימה — צורת סהר
+const prof = (v) => Math.pow(v, 0.5) * Math.pow(1 - v, 0.32) / 0.58;
+function surf(a, v, lift = 0) {
+  const [ox, oz] = outer(a), [ix, iz] = inner(a);
+  const x = lerp(ix, ox, v), z = lerp(iz, oz, v);
+  const bump = 1 + 0.05 * Math.sin(a * 9 + v * 4) * Math.sin(v * Math.PI);   // לא חלק לגמרי
+  return V(x, H * prof(Math.min(0.999, Math.max(0.001, v))) * Math.pow(Math.sin(a), 0.45) * bump + lift, z - ZOFF);
 }
-function domeGeo() {
-  const NA = 72, NV = 28, pos = [], uv = [], idx = [];
+const uvOf = (x, z) => [x * 0.5 + 0.5, (z + ZOFF + 0.1) / 1.0];
+
+function calzoneGeo() {
+  const NA = 120, NV = 48, pos = [], uv = [], idx = [];
   for (let i = 0; i <= NA; i++) for (let j = 0; j <= NV; j++) {
-    const a = (Math.PI * i) / NA, v = j / NV, x = Math.cos(a) * v * RAD, z = Math.sin(a) * v * RAD * ZS;
-    pos.push(x, heightAt(x, z), z); uv.push(x * 0.5 + 0.5, z);
+    const p = surf((Math.PI * i) / NA, j / NV); pos.push(p.x, p.y, p.z); uv.push(i / NA, 0.08 + 0.84 * (j / NV));   // לאורך המשטח — בלי מריחה בצדדים
   }
   for (let i = 0; i < NA; i++) for (let j = 0; j < NV; j++) {
     const a = i * (NV + 1) + j, b = a + NV + 1;
@@ -49,278 +41,195 @@ function domeGeo() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-// כתמי אפייה (שקוף, רק הכתמים) — שכבה מעל הבצק
-function bakeSpotsCanvas() {
-  const S = 512, c = cnv(S, S), x = c.getContext('2d');
-  for (let i = 0; i < 160; i++) { const r = rnd(8, 26); spot(x, rnd(0, S), rnd(0, S), r, r * rnd(0.7, 1.1), R() < 0.25 ? '#8a4c1c' : '#c07a34', rnd(0.3, 0.6), 0.3); }
-  for (let i = 0; i < 70; i++) spot(x, rnd(0, S), rnd(0, S), rnd(3, 7), rnd(3, 7), '#5a2e12', 0.6, 0.45);   // נקודות חרוכות קטנות
-  return c;
-}
-// אבקת סוכר: נקודות לבנות צפופות, יותר במרכז
-function sugarCanvas() {
-  const S = 512, c = cnv(S, S), x = c.getContext('2d');
-  for (let i = 0; i < 16000; i++) {
-    const px = rnd(0, S), py = rnd(0, S), d = Math.hypot(px - S / 2, py - S * 0.45) / (S / 2);
-    if (R() > 1.15 - d) continue;
-    x.fillStyle = `rgba(255,255,255,${rnd(0.45, 0.95)})`; x.fillRect(px, py, rnd(1, 3), rnd(1, 3));
+
+/* ---------- טקסטורות ---------- */
+// בצק אפוי: זהוב, אזורים שחומים יותר, נקודות חרוכות קטנות ("עור נמר")
+function doughCanvas() {
+  const S = 1024, c = cnv(S, S), x = c.getContext('2d');
+  const g = x.createRadialGradient(S / 2, S * 0.5, 40, S / 2, S * 0.5, S * 0.6);
+  g.addColorStop(0, '#c98238'); g.addColorStop(0.6, '#d79a50'); g.addColorStop(1, '#e2b06a');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 260; i++) spot(x, rnd(0, S), rnd(0, S), rnd(20, 90), rnd(16, 70), R() < 0.5 ? '#e8bd78' : '#b8752f', rnd(0.15, 0.35), 0.15);
+  for (let i = 0; i < 90; i++) spot(x, rnd(S * 0.15, S * 0.85), rnd(S * 0.25, S * 0.75), rnd(25, 70), rnd(18, 50), '#a8622a', rnd(0.2, 0.4), 0.2);
+  for (let k = 0; k < 40; k++) {                       // אשכולות של נקודות חרוכות
+    const cx = rnd(0, S), cy = rnd(0, S);
+    for (let i = 0; i < 6; i++) spot(x, cx + rnd(-30, 30), cy + rnd(-30, 30), rnd(3, 11), rnd(3, 9), R() < 0.4 ? '#3e1f0c' : '#6b3816', rnd(0.5, 0.85), 0.5);
   }
-  for (let i = 0; i < 40; i++) spot(x, rnd(0, S), rnd(0, S), rnd(20, 50), rnd(20, 50), '#ffffff', 0.25, 0.2);
   return c;
 }
-function glowCanvas() {
-  const S = 256, c = cnv(S, S), x = c.getContext('2d');
-  x.fillStyle = '#0d0402'; x.fillRect(0, 0, S, S);
-  const g = x.createRadialGradient(S / 2, S * 0.95, 4, S / 2, S * 0.95, S * 0.8);
-  g.addColorStop(0, '#ffd27a'); g.addColorStop(0.25, '#ff8a2a'); g.addColorStop(0.6, '#7a2a08'); g.addColorStop(1, 'rgba(13,4,2,1)');
-  x.fillStyle = g; x.fillRect(0, 0, S, S); return c;
+// אבקת סוכר: שכבה לבנה צפופה במרכז, דלילה בשוליים
+function sugarCanvas() {
+  const S = 1024, c = cnv(S, S), x = c.getContext('2d');
+  for (let i = 0; i < 26; i++) spot(x, S / 2 + rnd(-260, 260), S * 0.5 + rnd(-120, 120), rnd(40, 110), rnd(30, 80), '#ffffff', rnd(0.06, 0.16), 0.1);
+  for (let i = 0; i < 150000; i++) {
+    const px = rnd(0, S), py = rnd(0, S), d = Math.hypot((px - S / 2) / (S * 0.42), (py - S * 0.5) / (S * 0.3));
+    if (R() > 1.45 - d * 1.0) continue;
+    x.fillStyle = `rgba(255,255,255,${rnd(0.5, 1)})`; const r = rnd(0.8, 2.4); x.fillRect(px, py, r, r);
+  }
+  return c;
+}
+function plateSugarCanvas() {
+  const S = 512, c = cnv(S, S), x = c.getContext('2d');
+  for (let i = 0; i < 5000; i++) {
+    const a = rnd(0, 6.28), r = Math.sqrt(R()) * S * 0.48;
+    x.fillStyle = `rgba(255,255,255,${rnd(0.3, 0.85)})`; const s = rnd(0.8, 2); x.fillRect(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, s, s);
+  }
+  return c;
 }
 
+/* ---------- הקלצונה עם הסירופ והסוכר ---------- */
+const MAT = {};
+function mats() {
+  if (MAT.dough) return MAT;
+  const bump = tex(noiseCanvas(256, 24, 60, 200), { repeat: [3, 3], srgb: false });
+  MAT.dough = std({ map: tex(doughCanvas()), roughness: 0.72, bumpMap: bump, bumpScale: 2.2, envMapIntensity: 0.45 });
+  MAT.rim = std({ map: MAT.dough.map, color: 0xffe2c0, roughness: 0.75, bumpMap: bump, bumpScale: 1.2 });
+  MAT.sugar = new THREE.MeshStandardMaterial({ map: tex(sugarCanvas()), transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  MAT.choc = new THREE.MeshPhysicalMaterial({ color: 0x2e1408, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.3, sheenColor: new THREE.Color(0x6a3a1c) });
+  MAT.dot = new THREE.PointsMaterial({ color: 0xffffff, size: 0.018, transparent: true, opacity: 0.95, depthWrite: false });
+  return MAT;
+}
+// שוליים מקופלים: צינור לאורך הקשת עם פיתול, כמו חבל
+function ropeGeo() {
+  const pts = [];
+  for (let i = 0; i <= 80; i++) { const a = lerp(0.03, 0.97, i / 80) * Math.PI, p = surf(a, 1.0); pts.push(V(p.x, 0.035, p.z)); }
+  const curve = new THREE.CatmullRomCurve3(pts), TS = 420, RS = 12;
+  const g = new THREE.TubeGeometry(curve, TS, 0.095, RS, false), p = g.attributes.position;
+  for (let i = 0; i <= TS; i++) {
+    const u = i / TS, c = curve.getPointAt(u), taper = Math.min(1, Math.min(u, 1 - u) * 10);
+    for (let j = 0; j <= RS; j++) {
+      const k = i * (RS + 1) + j, phi = (j / RS) * Math.PI * 2;
+      const d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c);
+      const tw = 1 + 0.16 * Math.sin(phi + u * 2 * Math.PI * 20);   // הפיתול
+      d.multiplyScalar(tw * (0.5 + 0.5 * taper)); d.y *= 0.5;
+      p.setXYZ(k, c.x + d.x, c.y + d.y, c.z + d.z);
+    }
+  }
+  g.computeVertexNormals(); return g;
+}
+// פס סירופ: עובר על פני הקלצונה, עובי משתנה
+function syrupGeo(seed, freq, phase, a0, a1) {
+  const r = rng(seed), pts = [], N = 160;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, a = lerp(a0, a1, s) * Math.PI;
+    const v = 0.14 + 0.76 * (0.5 + 0.5 * Math.sin(s * Math.PI * 2 * freq + phase + Math.sin(s * 9 + seed) * 0.6));
+    pts.push(surf(a, v, 0.022));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts), TS = 700, RS = 10;
+  const g = new THREE.TubeGeometry(curve, TS, 0.03, RS, false), p = g.attributes.position;
+  const w = Array.from({ length: 12 }, () => r());
+  for (let i = 0; i <= TS; i++) {
+    const u = i / TS, c = curve.getPointAt(u);
+    const th = 0.6 + 0.55 * (0.5 + 0.5 * Math.sin(u * 37 + w[0] * 6)) * (0.7 + 0.3 * Math.sin(u * 91 + w[1] * 6));
+    const end = Math.min(1, Math.min(u, 1 - u) * 30);
+    for (let j = 0; j <= RS; j++) {
+      const k = i * (RS + 1) + j, d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c).multiplyScalar(th * end);
+      d.y *= 0.6; p.setXYZ(k, c.x + d.x, c.y + d.y - 0.006, c.z + d.z);
+    }
+  }
+  g.computeVertexNormals(); return g;
+}
+export function makeCalzone() {
+  R = rng(5);
+  const M = mats(), g = new THREE.Group();
+  const mesh = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; return o; };
+  const geo = calzoneGeo();
+  g.add(mesh(geo, M.dough), mesh(ropeGeo(), M.rim));
+  const sug = new THREE.Mesh(geo, M.sugar); g.add(sug);
+  // גרגרי סוכר על השוליים ועל הצלחת לידה
+  const N = 5000, sp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const a = rnd(0.08, 0.92) * Math.PI, v = Math.pow(R(), 0.8) * 0.98, p = surf(a, v, 0.006);
+    sp.set([p.x + rnd(-0.01, 0.01), p.y, p.z + rnd(-0.01, 0.01)], i * 3);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  g.add(new THREE.Points(sg, M.dot));
+  // סירופ: שלושה פסים שמצטלבים
+  [[3, 4.5, 0.3, 0.08, 0.92], [8, 3.6, 2.2, 0.9, 0.1], [13, 2.4, 4.1, 0.16, 0.84]].forEach(([s, f, ph, a0, a1]) => g.add(mesh(syrupGeo(s, f, ph, a0, a1), M.choc)));
+  // טיפות שוקולד שנזלו לצלחת
+  for (const a of [0.3, 0.62]) {
+    const p = surf(a * Math.PI, 1.0), d = mesh(new THREE.SphereGeometry(0.09, 18, 10), M.choc);
+    d.scale.set(1.3, 0.12, 0.9); d.position.set(p.x * 1.1, 0.006, p.z + 0.08); g.add(d);
+  }
+  return g;
+}
+export function makePlate() {
+  const g = new THREE.Group();
+  const pts = [[0, 0], [1.2, 0], [1.28, 0.02], [1.6, 0.12], [1.66, 0.13], [1.68, 0.115], [1.6, 0.095], [1.26, 0.035], [0, 0.035]].map(([x, y]) => new THREE.Vector2(x, y));
+  const plate = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshPhysicalMaterial({ color: 0xf4f1ec, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  plate.castShadow = plate.receiveShadow = true;
+  const dust = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshStandardMaterial({ map: tex(plateSugarCanvas()), transparent: true, depthWrite: false, roughness: 1 }));
+  dust.rotation.x = -Math.PI / 2; dust.position.y = 0.037;
+  g.add(plate, dust);
+  return g;
+}
+
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight(0xfff1de, 0x1a0f08, 0.55));
+  const key = new THREE.DirectionalLight(0xffe8cc, 2.6);
+  key.position.set(-2.6, 5.5, 2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 });
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4; scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffd2a0, 1.4); rim.position.set(3, 2.2, -3.5); scene.add(rim);   // ברק על השוקולד
+}
+
+/* ---------- החלון: צלחת על השולחן, מסתובבת לאט ---------- */
 export function createDessertSketch(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0806); scene.fog = new THREE.Fog(0x0b0806, 10, 20);
+  scene.background = new THREE.Color(0x0b0806); scene.fog = new THREE.Fog(0x0b0806, 7, 14);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 80);
-
-  scene.add(new THREE.HemisphereLight(0xffe7cc, 0x140b07, 0.45));
-  const key = new THREE.DirectionalLight(0xffe2bf, 2.6);
-  key.position.set(-2.4, 6, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 16 });
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; scene.add(key);
-  const fire = new THREE.PointLight(0xff7a30, 0, 0, 2); fire.position.set(0, 1.2, -2.6); scene.add(fire);
-
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(26, 26),
-    std({ map: tex(burntWoodCanvas(), { repeat: [2.6, 2.6] }), roughness: 0.85, bumpMap: tex(noiseCanvas(256, 22, 60, 200), { repeat: [6, 6], srgb: false }), bumpScale: 0.6 }));
+  lights(scene);
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(20, 20),
+    std({ map: tex(burntWoodCanvas(), { repeat: [2.4, 2.4] }), roughness: 0.85, bumpMap: tex(noiseCanvas(256, 22, 60, 200), { repeat: [6, 6], srgb: false }), bumpScale: 0.6 }));
   table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
-  const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+  const turn = new THREE.Group(); scene.add(turn);
+  turn.add(makePlate());
+  const cz = makeCalzone(); cz.position.y = 0.036; cz.scale.setScalar(1.32); turn.add(cz);
 
-  /* טאבון ברקע: כיפת אבן עם פתח זוהר */
-  const oven = new THREE.Group(); oven.position.set(0, 0, -6.2); scene.add(oven);
-  {
-    const stone = std({ color: 0x6e4a34, roughness: 0.95, bumpMap: tex(noiseCanvas(256, 30, 40, 220), { repeat: [3, 3], srgb: false }), bumpScale: 1.2 });
-    const dome = mesh(new THREE.SphereGeometry(2.6, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), stone); dome.scale.y = 0.85;
-    const arch = mesh(new THREE.TorusGeometry(1.42, 0.2, 14, 40, Math.PI), std({ color: 0x8a5a3a, roughness: 0.9 })); arch.position.set(0, 0, 2.5);
-    oven.add(dome, arch);
-  }
-  const mouthMat = new THREE.MeshBasicMaterial({ map: tex(glowCanvas()), toneMapped: false });
-  const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.36, 40, 0, Math.PI), mouthMat); mouth.position.set(0, 0.005, -3.68); scene.add(mouth);
-
-  /* מרדה עגולה מעץ — הקלצונה עליה כל הזמן */
-  const item = new THREE.Group(); scene.add(item);
-  const wood = std({ color: 0xb88a58, roughness: 0.7, bumpMap: tex(noiseCanvas(256, 8, 90, 170), { repeat: [1, 4], srgb: false }), bumpScale: 0.3 });
-  const peel = mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.04, 64), wood); peel.position.y = 0.02;
-  const handle = mesh(new THREE.BoxGeometry(0.22, 0.04, 2.2), wood); handle.position.set(0, 0.02, 2.25);
-  item.add(peel, handle);
-  const cz = new THREE.Group(); cz.position.set(0, 0.04, -0.42); item.add(cz);   // הקלצונה, מרכז הקפל באמצע המרדה
-
-  const DOUGH_RAW = new THREE.Color('#f2e2c2'), DOUGH_BAKED = new THREE.Color('#dca263');
-  const RIM_BAKED = new THREE.Color('#cf8c46');
-  const doughBump = tex(noiseCanvas(256, 26, 70, 190), { repeat: [3, 3], srgb: false });
-  const doughMat = std({ color: DOUGH_RAW.clone(), roughness: 0.85, bumpMap: doughBump, bumpScale: 0.9 });
-  const rimMat = std({ color: DOUGH_RAW.clone(), roughness: 0.82, bumpMap: doughBump, bumpScale: 0.9 });
-  const chocMat = new THREE.MeshPhysicalMaterial({ color: 0x3a1a0c, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.18, bumpMap: tex(noiseCanvas(256, 10, 90, 160), { repeat: [2, 2], srgb: false }), bumpScale: 0.6 });
-
-  // כדור בצק
-  const ball = mesh(new THREE.SphereGeometry(0.42, 32, 20), doughMat); cz.add(ball);
-  // שני חצאי עיגול: הקדמי נשאר, האחורי מתקפל עליו
-  const halfGeo = (start) => { const g = new THREE.CylinderGeometry(RAD, RAD, 0.05, 64, 1, false, start, Math.PI); g.translate(0, 0.025, 0); g.scale(1, 1, ZS); return g; };
-  const front = mesh(halfGeo(-Math.PI / 2), doughMat);
-  const pivot = new THREE.Group(); const back = mesh(halfGeo(Math.PI / 2), doughMat); pivot.add(back);
-  cz.add(front, pivot);
-  // שוקולד: נמרח על החצי הקדמי
-  const choc = mesh((() => { const g = new THREE.CircleGeometry(0.8, 56, Math.PI, Math.PI); g.rotateX(-Math.PI / 2); g.scale(1, 1, ZS); return g; })(), chocMat);
-  choc.position.y = 0.056; cz.add(choc);
-  const chocTop = mesh(new THREE.SphereGeometry(0.2, 20, 12), chocMat); chocTop.scale.y = 0.4; cz.add(chocTop);   // ערימת השוקולד לפני המריחה
-  // כף שמורחת
-  const steel = std({ color: 0xb9b6b2, metalness: 0.9, roughness: 0.25, envMapIntensity: 1 });
-  const spoon = new THREE.Group();
-  { const bowl = mesh(new THREE.SphereGeometry(0.13, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel); bowl.scale.set(1, 0.4, 1.35);
-    const h = mesh(new THREE.CylinderGeometry(0.02, 0.026, 1.1, 10), steel); h.rotation.x = Math.PI / 2 - 0.5; h.position.set(0, 0.28, 0.62);
-    const load = mesh(new THREE.SphereGeometry(0.1, 14, 10), chocMat); load.scale.y = 0.45; load.position.y = -0.02; spoon.userData.load = load;
-    spoon.add(bowl, h, load); }
-  scene.add(spoon);
-
-  // הקלצונה התפוחה + שכבות אפייה ואבקת סוכר
-  const dGeo = domeGeo();
-  const dome = mesh(dGeo, doughMat);
-  const spotsMat = new THREE.MeshStandardMaterial({ map: tex(bakeSpotsCanvas()), transparent: true, opacity: 0, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const spots = new THREE.Mesh(dGeo, spotsMat);
-  const sugarMat = new THREE.MeshStandardMaterial({ map: tex(sugarCanvas()), transparent: true, opacity: 0, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const sugarSkin = new THREE.Mesh(dGeo, sugarMat);
-  cz.add(dome, spots, sugarSkin);
-  // שוליים מקופלים (סגירה בלחיצות)
-  const bumps = [];
-  { const g = new THREE.SphereGeometry(0.085, 14, 10); g.scale(1.25, 0.5, 0.8);
-    const N = 26;
-    for (let i = 0; i < N; i++) {
-      const a = lerp(0.05, 0.95, i / (N - 1)) * Math.PI, b = mesh(g, rimMat);
-      b.position.set(Math.cos(a) * 0.97, 0.05, Math.sin(a) * 0.97 * ZS); b.rotation.y = -a + Math.PI / 2 + rnd(-0.15, 0.15);
-      cz.add(b); bumps.push(b);
-    } }
-
-  // סירופ שוקולד בזיגזג על הקלצונה, והזרם מלמעלה
-  const syrupCurve = (() => {
-    // שני מעברים בזיגזג לא אחיד — הלוך וחזור, כך שהפסים מצטלבים כמו בבית
-    const pts = [], N = 340;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, back = u > 0.5, w = back ? (1 - u) * 2 : u * 2;
-      const x = lerp(-0.8, 0.8, w) + Math.sin(u * 53) * 0.03;
-      const ph = back ? 2.1 : 0, f = back ? 7.5 : 9;
-      const z = 0.16 + 0.62 * (0.5 + 0.5 * Math.sin(w * Math.PI * f + ph + Math.sin(u * 17) * 0.5)) * (0.5 + 0.5 * Math.sin(w * Math.PI));
-      pts.push(V(x, heightAt(x, z) + 0.024, z));
-    }
-    return new THREE.CatmullRomCurve3(pts);
-  })();
-  const SYR_SEG = 900, SYR_RAD = 8;
-  const syrup = mesh(new THREE.TubeGeometry(syrupCurve, SYR_SEG, 0.026, SYR_RAD, false), chocMat);
-  cz.add(syrup);
-  const stream = mesh(new THREE.CylinderGeometry(0.014, 0.018, 1, 8), chocMat); scene.add(stream);
-  const bottle = new THREE.Group();
-  { const body = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 20), new THREE.MeshPhysicalMaterial({ color: 0x5a2a12, roughness: 0.3, clearcoat: 1 }));
-    const tip = mesh(new THREE.ConeGeometry(0.06, 0.18, 16), std({ color: 0xf3efe6, roughness: 0.4 })); tip.rotation.x = Math.PI; tip.position.y = -0.39;
-    bottle.add(body, tip); }
-  scene.add(bottle);
-
-  // אבקת סוכר: חלקיקים שנופלים ממסננת ונוחתים
-  const NS = 800, sPos = new Float32Array(NS * 3), sFrom = [], sTo = [], sT0 = [];
-  for (let i = 0; i < NS; i++) {
-    const a = rnd(0.05, 0.95) * Math.PI, v = Math.sqrt(R()) * 0.9, x = Math.cos(a) * v, z = Math.sin(a) * v * ZS;
-    sTo.push(V(x, heightAt(x, z) + 0.012, z)); sFrom.push(V(x + rnd(-0.12, 0.12), rnd(1.5, 1.8), z + rnd(-0.12, 0.12))); sT0.push(rnd(0, 1.5));
-  }
-  const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-  const sugar = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.022, transparent: true, opacity: 0.9, depthWrite: false }));
-  cz.add(sugar);
-  const sieve = new THREE.Group();
-  { const ring = mesh(new THREE.TorusGeometry(0.32, 0.02, 10, 40), steel); ring.rotation.x = Math.PI / 2;
-    const net = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, metalness: 0.7, roughness: 0.5, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
-    net.scale.y = 0.55;
-    const powder = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 8), std({ color: 0xffffff, roughness: 1 })); powder.scale.y = 0.3; powder.position.y = -0.05;
-    const h = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.8, 8), std({ color: 0xc9a77a, roughness: 0.6 })); h.rotation.z = Math.PI / 2; h.position.x = 0.7;
-    sieve.add(ring, net, powder, h); }
-  scene.add(sieve);
-
-  /* מצלמה: נקודות מפתח לפי הזמן */
-  const CAM = [
-    [0, V(0, 3.4, 3.3), V(0, 0.1, -0.1)],
-    [2.0, V(0.4, 2.7, 2.6), V(0, 0.05, 0)],
-    [4.2, V(2.4, 2.2, 2.4), V(0, 0.15, -0.3)],
-    [7.4, V(2.6, 2.4, 2.2), V(0, 0.4, -2.6)],
-    [11.2, V(0.3, 2.7, 2.7), V(0, 0.2, -0.3)],
-    [14.4, V(-0.3, 2.5, 2.3), V(0, 0.2, -0.25)],
-    [16.4, V(1.4, 2.1, 2.3), V(0, 0.18, -0.3)]
-  ];
-  let aspectK = 1;
-  function camAt(t) {
-    const pos = CAM[0][1].clone(), tg = CAM[0][2].clone();
-    for (let i = 1; i < CAM.length; i++) { const k = ease(seg(t, CAM[i][0], CAM[i][0] + 1.1)); pos.lerp(CAM[i][1], k); tg.lerp(CAM[i][2], k); }
-    pos.sub(tg).multiplyScalar(aspectK).add(tg);
-    camera.position.copy(pos); camera.lookAt(tg);
-  }
-
-  function apply(t) {
-    // בצק: נופל ונפתח לעיגול
-    const dp = easeOut(seg(t, ...T.drop)), fl = ease(seg(t, ...T.flat));
-    ball.visible = fl < 1; ball.position.y = lerp(2.2, 0.38, dp * dp) - fl * 0.3;
-    ball.scale.set(1 + fl * 1.6, Math.max(0.1, 1 - fl * 0.9), 1 + fl * 1.6);
-    const discS = Math.max(0.001, ease(seg(t, T.flat[0] + 0.4, T.flat[1])));
-    front.scale.setScalar(discS); pivot.scale.setScalar(discS);
-    // שוקולד: ערימה, ואז נמרח עם הכף בספירלה
-    const ch = seg(t, ...T.choc);
-    chocTop.visible = t > T.choc[0] && ch < 0.9; chocTop.position.set(0, 0.07, 0.42); chocTop.scale.set(1 - ch * 0.9, 0.4 * (1 - ch), 1 - ch * 0.9);
-    choc.visible = ch > 0.05 && t < T.fold[1]; choc.scale.setScalar(Math.max(0.001, easeOut(clamp01((ch - 0.05) / 0.85))));
-    spoon.visible = t > T.choc[0] - 0.4 && t < T.choc[1] + 0.5;
-    if (spoon.visible) {
-      const s = clamp01((t - T.choc[0] + 0.4) / (T.choc[1] - T.choc[0] + 0.9)), th = s * Math.PI * 5, r = 0.05 + 0.5 * Math.min(1, s * 1.2);
-      const lift = (1 - seg(s, 0, 0.12)) + seg(s, 0.88, 1);
-      spoon.position.set(cz.position.x + Math.cos(th) * r * 0.9, 0.16 + lift * 0.9, cz.position.z + 0.42 + Math.sin(th) * r * 0.62);
-      spoon.rotation.y = -th * 0.3; spoon.userData.load.scale.setScalar(Math.max(0.01, 1 - s * 1.3));
-    }
-    // קיפול: החצי האחורי מתהפך על השוקולד, ואז הקלצונה "תופחת"
-    const fo = ease(seg(t, ...T.fold));
-    pivot.rotation.x = fo * Math.PI; pivot.position.y = Math.sin(fo * Math.PI) * 0.06 + fo * 0.1;
-    const pf = easeOut(seg(t, ...T.puff));
-    const domed = t >= T.puff[0];
-    pivot.visible = !domed || pf < 0.3;
-    dome.visible = spots.visible = sugarSkin.visible = domed;
-    dome.scale.set(1, Math.max(0.05, pf), 1); spots.scale.copy(dome.scale); sugarSkin.scale.copy(dome.scale);
-    // סגירת השוליים בלחיצות
-    const cr = seg(t, ...T.crimp);
-    bumps.forEach((b, i) => { const k = easeOut(clamp01(cr * bumps.length * 1.15 - i)); b.visible = k > 0; b.scale.setScalar(Math.max(0.001, k)); });
-    // לטאבון וחזרה
-    const inn = ease(seg(t, ...T.ovenIn)), out = ease(seg(t, ...T.ovenOut));
-    item.position.z = lerp(0, -5.6, inn) * (1 - out);
-    item.position.y = Math.sin(inn * Math.PI) * 0.04;
-    // אפייה: צבע זהוב, כתמים חומים, הלהבה מהבהבת
-    const bk = seg(t, T.bake[0] - 0.2, T.bake[1]);
-    doughMat.color.copy(DOUGH_RAW).lerp(DOUGH_BAKED, bk); rimMat.color.copy(DOUGH_RAW).lerp(RIM_BAKED, bk);
-    spotsMat.opacity = bk * 0.95;
-    const burn = t > T.ovenIn[0] && t < T.ovenOut[1] ? Math.sin(seg(t, T.ovenIn[0], T.ovenOut[1]) * Math.PI) : 0;
-    fire.intensity = burn * (26 + Math.sin(t * 23) * 5 + Math.sin(t * 37) * 3);
-    mouthMat.color.setScalar(0.75 + burn * 0.35 + Math.sin(t * 19) * 0.05);
-    // סירופ: הזרם עוקב אחרי הקצה
-    const sy = seg(t, ...T.syrup), drawn = Math.floor(sy * SYR_SEG);
-    syrup.visible = drawn > 0; syrup.geometry.setDrawRange(0, drawn * SYR_RAD * 6);
-    const pour = t > T.syrup[0] - 0.4 && t < T.syrup[1] + 0.4;
-    bottle.visible = pour; stream.visible = pour && sy > 0 && sy < 1;
-    if (pour) {
-      const tip = syrupCurve.getPointAt(clamp01(sy)).add(cz.position).add(item.position);
-      const away = 1 - seg(t, T.syrup[0] - 0.4, T.syrup[0]) + seg(t, T.syrup[1], T.syrup[1] + 0.4);
-      bottle.position.set(tip.x, 1.55 + away * 1.2, tip.z); bottle.rotation.z = 0.08;
-      stream.position.set(tip.x, (tip.y + 1.16) / 2, tip.z); stream.scale.y = Math.max(0.01, 1.16 - tip.y);
-    }
-    // אבקת סוכר
-    const su = t - T.sugar[0];
-    sugar.visible = su > 0;
-    if (sugar.visible) {
-      for (let i = 0; i < NS; i++) { const k = clamp01((su - sT0[i]) / 0.55), p = sFrom[i].clone().lerp(sTo[i], k * k); if (k <= 0) p.y = 5; sPos.set([p.x, p.y, p.z], i * 3); }
-      sGeo.attributes.position.needsUpdate = true;
-    }
-    sugarMat.opacity = seg(t, T.sugar[0] + 0.3, T.sugar[1]);
-    sieve.visible = t > T.sugar[0] - 0.5 && t < T.sugar[1] + 0.3;
-    if (sieve.visible) {
-      const away = 1 - seg(t, T.sugar[0] - 0.5, T.sugar[0]) + seg(t, T.sugar[1] - 0.2, T.sugar[1] + 0.3);
-      sieve.position.set(Math.sin(t * 7) * 0.35, 1.9 + away * 1.3, cz.position.z + 0.4 + Math.sin(t * 3.1) * 0.15);
-      sieve.rotation.z = Math.sin(t * 14) * 0.08;
-    }
-    camAt(t);
-  }
-
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    aspectK = w / h < 1 ? Math.min(1.75, 1 + (1 - w / h) * 1.1) : 1;
+    const k = w / h < 1 ? 1 + (1 - w / h) * 1.2 : 1;
+    camera.position.set(0, 4.1 * k, 4.6 * k); camera.lookAt(0, 0, 0.05);
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  let Tn = 0, playing = false, last = performance.now(), onEnd = null;
+  let last = performance.now();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (playing) { Tn += dt; if (Tn >= T.end) { Tn = T.end; playing = false; onEnd?.(); } }
-    apply(Tn);
+    turn.rotation.y += dt * 0.32;
     renderer.render(scene, camera);
   };
   renderer.setAnimationLoop(loop);
-  apply(0);
-
   return {
-    play() { Tn = 0; playing = true; },
-    seek(t) { playing = false; Tn = t; },
-    onEnd(fn) { onEnd = fn; },
     pause() { renderer.setAnimationLoop(null); },
-    resume() { last = performance.now(); resize(); renderer.setAnimationLoop(loop); },
-    get t() { return Tn; },
-    get end() { return T.end; },
-    // צילום של הקלצונה המוכנה מזווית שלושת־רבעי (לתמונות באתר)
-    snapshot(size = 480) {
-      apply(T.end);
-      const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), p = cz.getWorldPosition(V()).add(V(0, 0.12, 0.42));
-      cam.position.copy(p).add(V(0.2, 3.3, 2.6)); cam.lookAt(p);
-      renderer.setSize(size, size, false); renderer.render(scene, cam);
-      const c = cnv(size, size), src = renderer.domElement; c.getContext('2d').drawImage(src, 0, 0, src.width, src.height, 0, 0, size, size);
-      resize(); return c.toDataURL('image/webp', 0.88);
-    }
+    resume() { last = performance.now(); resize(); renderer.setAnimationLoop(loop); }
   };
+}
+
+/* ---------- תמונה עם רקע שקוף (לבאנר, לסל ולחלון) ---------- */
+export function renderCalzone(px = 480, { plate = true, angle = 0.5 } = {}) {
+  const canvas = cnv(px, px);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(px, px, false);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  lights(scene);
+  const g = new THREE.Group(); g.rotation.y = angle; scene.add(g);
+  if (plate) g.add(makePlate());
+  const cz = makeCalzone(); cz.position.y = 0.036; cz.scale.setScalar(1.32); g.add(cz);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+  const d = plate ? 1.9 : 1.15;
+  camera.position.set(0, 2.75 * d, 2.75 * d); camera.lookAt(0, 0.05, 0);
+  renderer.render(scene, camera);
+  const url = canvas.toDataURL('image/webp', 0.9);
+  renderer.dispose();
+  return url;
 }

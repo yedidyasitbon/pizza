@@ -45,7 +45,7 @@ window.PIZZA_CONFIG = {
   // קינוחים. live:false = מוצגים רק בקישור עם ?dessert
   dessertsLive: false,
   desserts: [
-    { id: "calzone", name: "קלצונה שוקולד", desc: "במילוי שוקולד, עם סירופ שוקולד ואבקת סוכר מלמעלה", price: 20 }
+    { id: "calzone", name: "קלצונה שוקולד", desc: "במילוי שוקולד, עם סירופ שוקולד ואבקת סוכר מלמעלה", price: 15 }
   ],
 
   // פיצות מיוחדות — מוכנות לבחירה, מחיר קבוע. live:false = מוצגות רק בקישור עם ?specials
