@@ -5,7 +5,7 @@
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sceneKit } from './scene.js?v=64';
+import { sceneKit } from './scene.js?v=68';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,15 +15,17 @@ let R = rng(5);
 const rnd = (a, b) => a + R() * (b - a);
 
 /* ---------- צורה: a לאורך הקשת (0..π), v מהקפל (0) אל השוליים הסגורים (1) ---------- */
-const H = 0.5, ZOFF = 0.5;
-const outer = (a) => [Math.cos(a) * 1.0, Math.sin(a) * 0.95];
-const inner = (a) => [Math.cos(a) * 0.94, Math.sin(a) * 0.2];       // הקפל מתעקל פנימה — צורת סהר
-const prof = (v) => Math.pow(v, 0.5) * Math.pow(1 - v, 0.32) / 0.58;
+const H = 0.17, ZOFF = 0.5;
+const RIM = 0.068, RIMY = 0.72, RIM_TOP = RIM * RIMY * 2;   // שוליים מעוגלים סביב כל הקלצונה
+const outer = (a) => [Math.cos(a) * 1.0, Math.sin(a) * 1.02];
+const inner = (a) => [Math.cos(a) * 0.95, Math.sin(a) * 0.07];       // הקפל מתעקל פנימה — צורת סהר
+const prof = (v) => Math.pow(Math.sin(Math.PI * v), 0.7) * (0.85 + 0.15 * (1 - v));   // כרית רכה ונמוכה
 function surf(a, v, lift = 0) {
   const [ox, oz] = outer(a), [ix, iz] = inner(a);
   const x = lerp(ix, ox, v), z = lerp(iz, oz, v);
-  const bump = 1 + 0.05 * Math.sin(a * 9 + v * 4) * Math.sin(v * Math.PI);   // לא חלק לגמרי
-  return V(x, H * prof(Math.min(0.999, Math.max(0.001, v))) * Math.pow(Math.sin(a), 0.45) * bump + lift, z - ZOFF);
+  const sv = Math.sin(v * Math.PI);   // גבשושיות לא סדירות, כמו בצק אמיתי
+  const bump = 1 + (0.07 * Math.sin(a * 5.3 + v * 3.1 + 0.7) + 0.05 * Math.sin(a * 12.7 - v * 6.3 + 2.1) + 0.03 * Math.sin(a * 23 + v * 11)) * sv;
+  return V(x, RIM_TOP * 0.9 + H * prof(Math.min(1, Math.max(0, v))) * Math.pow(Math.sin(a), 0.5) * bump + lift, z - ZOFF);
 }
 const uvOf = (x, z) => [x * 0.5 + 0.5, (z + ZOFF + 0.1) / 1.0];
 
@@ -63,9 +65,9 @@ function doughCanvas() {
 function sugarCanvas() {
   const S = 1024, c = cnv(S, S), x = c.getContext('2d');
   for (let i = 0; i < 40; i++) spot(x, S / 2 + rnd(-320, 320), S * 0.5 + rnd(-150, 150), rnd(30, 90), rnd(24, 70), '#ffffff', rnd(0.12, 0.3), 0.15);
-  for (let i = 0; i < 260000; i++) {
+  for (let i = 0; i < 200000; i++) {
     const px = rnd(0, S), py = rnd(0, S), d = Math.hypot((px - S / 2) / (S * 0.42), (py - S * 0.5) / (S * 0.3));
-    if (R() > 1.7 - d * 0.9) continue;
+    if (R() > 1.5 - d * 0.9) continue;
     x.fillStyle = `rgba(255,255,255,${rnd(0.5, 1)})`; const r = rnd(0.8, 2.4); x.fillRect(px, py, r, r);
   }
   return c;
@@ -85,7 +87,7 @@ function mats() {
   if (MAT.dough) return MAT;
   const bump = tex(noiseCanvas(256, 24, 60, 200), { repeat: [3, 3], srgb: false });
   MAT.dough = std({ map: tex(doughCanvas()), roughness: 0.82, bumpMap: bump, bumpScale: 2.6, envMapIntensity: 0.3 });
-  MAT.rim = std({ map: MAT.dough.map, color: 0xffe6c4, roughness: 0.82, bumpMap: bump, bumpScale: 1.6, envMapIntensity: 0.3 });
+  MAT.rim = std({ map: MAT.dough.map, color: 0xe6c8a4, roughness: 0.82, bumpMap: bump, bumpScale: 1.6, envMapIntensity: 0.3 });
   MAT.sugar = new THREE.MeshStandardMaterial({ map: tex(sugarCanvas()), transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   MAT.choc = new THREE.MeshPhysicalMaterial({ color: 0x2a1207, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.6 });
   MAT.dot = new THREE.PointsMaterial({ color: 0xffffff, size: 0.018, transparent: true, opacity: 0.95, depthWrite: false });
@@ -94,17 +96,21 @@ function mats() {
 // שוליים מקופלים: צינור לאורך הקשת עם פיתול, כמו חבל
 function ropeGeo() {
   const pts = [];
-  for (let i = 0; i <= 80; i++) { const a = lerp(0.03, 0.97, i / 80) * Math.PI, p = surf(a, 1.0); pts.push(V(p.x, 0.035, p.z)); }
-  const curve = new THREE.CatmullRomCurve3(pts), TS = 420, RS = 12;
-  const g = new THREE.TubeGeometry(curve, TS, 0.095, RS, false), p = g.attributes.position;
+  for (let i = 0; i <= 90; i++) { const a = (Math.PI * i) / 90, [x, z] = outer(a); pts.push(V(x, 0, z - ZOFF)); }
+  pts.push(V(-0.97, 0, -0.035 - ZOFF));                                   // קצה מעוגל
+  for (let i = 60; i >= 0; i--) { const a = (Math.PI * i) / 60, [x, z] = inner(a); pts.push(V(x, 0, z - ZOFF)); }
+  pts.push(V(0.97, 0, -0.035 - ZOFF));
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal'), TS = 640, RS = 18;
+  const g = new THREE.TubeGeometry(curve, TS, RIM, RS, true), p = g.attributes.position, uv = g.attributes.uv;
+  const ph = [0.4, 2.3, 4.1];
   for (let i = 0; i <= TS; i++) {
-    const u = i / TS, c = curve.getPointAt(u), taper = Math.min(1, Math.min(u, 1 - u) * 10);
+    const u = i / TS, c = curve.getPointAt(u % 1);
+    const w = 1 + 0.08 * Math.sin(u * 6.283 * 9 + ph[0]) + 0.05 * Math.sin(u * 6.283 * 23 + ph[1]) + 0.03 * Math.sin(u * 6.283 * 51 + ph[2]);   // לחיצות יד, לא סדירות
     for (let j = 0; j <= RS; j++) {
-      const k = i * (RS + 1) + j, phi = (j / RS) * Math.PI * 2;
-      const d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c);
-      const tw = 1 + 0.16 * Math.sin(phi + u * 2 * Math.PI * 20);   // הפיתול
-      d.multiplyScalar(tw * (0.5 + 0.5 * taper)); d.y *= 0.5;
-      p.setXYZ(k, c.x + d.x, c.y + d.y, c.z + d.z);
+      const k = i * (RS + 1) + j, d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c).multiplyScalar(w);
+      const y = Math.max(0.004, RIM * RIMY + d.y * RIMY);                 // תחתית שטוחה שיושבת על הצלחת
+      p.setXYZ(k, c.x + d.x, y, c.z + d.z);
+      uv.setXY(k, 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(u * 6.283 * 5)), 0.35 + 0.3 * (j / RS));   // מרכז הטקסטורה, בלי תפרים
     }
   }
   g.computeVertexNormals(); return g;
@@ -135,13 +141,13 @@ function syrupGeo(seed, freq, phase, a0, a1) {
 function lineGeo(seed, c0, k) {
   const r = rng(seed), pts = [];
   for (let i = 0; i <= 60; i++) {
-    const v = lerp(0.04, 1.0, i / 60), a = c0 + k * (v - 0.5);
+    const v = lerp(0.04, 1.0, i / 60), a = c0 + k * (v - 0.5) + 0.018 * Math.sin(v * 7 + seed) + 0.008 * Math.sin(v * 19 + seed * 2);
     if (a < 0.06 || a > 0.94) continue;
-    pts.push(surf(a * Math.PI, Math.min(0.985, v), v > 0.97 ? 0.06 : 0.022));
+    pts.push(surf(a * Math.PI, Math.min(0.985, v), v > 0.95 ? 0.05 : 0.02));
   }
   if (pts.length < 8) return null;
   const curve = new THREE.CatmullRomCurve3(pts), TS = 240, RS = 10;
-  const g = new THREE.TubeGeometry(curve, TS, 0.026, RS, false), p = g.attributes.position;
+  const g = new THREE.TubeGeometry(curve, TS, 0.022, RS, false), p = g.attributes.position;
   const w = [r() * 6, r() * 6];
   for (let i = 0; i <= TS; i++) {
     const u = i / TS, c = curve.getPointAt(u);
@@ -171,13 +177,8 @@ export function makeCalzone() {
   g.add(new THREE.Points(sg, M.dot));
   // סירופ: שלושה פסים שמצטלבים
   for (let k = 0; k < 7; k++) for (const dir of [1, -1]) {
-    const c0 = 0.14 + k * 0.12 - (dir > 0 ? 0.1 : -0.1), geo = lineGeo(k * 7 + (dir > 0 ? 1 : 50), c0, dir * 0.3);
+    const c0 = 0.14 + k * 0.12 - (dir > 0 ? 0.1 : -0.1) + (R() - 0.5) * 0.035, geo = lineGeo(k * 7 + (dir > 0 ? 1 : 50), c0, dir * 0.3);
     if (geo) g.add(mesh(geo, M.choc));
-  }
-  // טיפות שוקולד שנזלו לצלחת
-  for (const a of [0.3, 0.62]) {
-    const p = surf(a * Math.PI, 1.0), d = mesh(new THREE.SphereGeometry(0.09, 18, 10), M.choc);
-    d.scale.set(1.3, 0.12, 0.9); d.position.set(p.x * 1.1, 0.006, p.z + 0.08); g.add(d);
   }
   return g;
 }
@@ -227,10 +228,29 @@ export function createDessertSketch(canvas) {
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  let last = performance.now();
+  const AUTO = 0.3;   // סיבוב איטי לבד; גרירה באצבע או בעכבר מסובבת, עם תנופה
+  let last = performance.now(), spin = AUTO, drag = null;
+  canvas.style.touchAction = 'pan-y'; canvas.style.cursor = 'grab';
+  canvas.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, t: performance.now(), v: 0 }; spin = 0;
+    canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing';
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const now = performance.now(), da = ((e.clientX - drag.x) / Math.max(200, canvas.clientWidth)) * 5.5;
+    turn.rotation.y += da;
+    drag.v = lerp(drag.v, da / Math.max(0.008, (now - drag.t) / 1000), 0.5);
+    drag.x = e.clientX; drag.t = now;
+  });
+  const up = () => {
+    if (!drag) return;
+    spin = performance.now() - drag.t > 120 ? 0 : Math.max(-9, Math.min(9, drag.v));
+    drag = null; canvas.style.cursor = 'grab';
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    turn.rotation.y += dt * 0.32;
+    if (!drag) { turn.rotation.y += spin * dt; spin += (AUTO * Math.sign(spin || 1) - spin) * Math.min(1, dt * 1.6); }
     renderer.render(scene, camera);
   };
   renderer.setAnimationLoop(loop);
