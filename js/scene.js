@@ -132,18 +132,19 @@ function crustCanvases() {
   rx.globalAlpha = 1;
   const baked = cnv(W, H), bx = baked.getContext('2d');
   const g = bx.createLinearGradient(0, H, 0, 0);
-  g.addColorStop(0.0, '#a8662f'); g.addColorStop(0.15, '#c98a45'); g.addColorStop(0.28, '#d9a35c');
-  g.addColorStop(0.42, '#e3b877'); g.addColorStop(0.55, '#c7945a'); g.addColorStop(0.75, '#7a4a24'); g.addColorStop(1, '#a8662f');
+  g.addColorStop(0.0, '#ad6c2e'); g.addColorStop(0.15, '#c68943'); g.addColorStop(0.28, '#d49e58');
+  g.addColorStop(0.42, '#dba965'); g.addColorStop(0.55, '#c99152'); g.addColorStop(0.75, '#ad763e'); g.addColorStop(1, '#ad6c2e');
   bx.fillStyle = g; bx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 260; i++) spot(bx, R() * W, R() * H, rnd(20, 90), rnd(20, 70), R() > 0.5 ? '#e9c07f' : '#b5733a', 0.28, 0.2);
-  for (let i = 0; i < 520; i++) {
-    const v = Math.min(0.47, Math.max(0.03, 0.22 + (R() + R() + R() - 1.5) * 0.2));
-    const big = R() < 0.07, r = big ? rnd(18, 40) : rnd(3, 13);
+  for (let i = 0; i < 320; i++) spot(bx, R() * W, R() * H, rnd(20, 80), rnd(16, 60), R() > 0.5 ? '#f0d3a0' : '#cf9a5a', 0.26, 0.2);
+  // נקודות נמר: הרבה עיגולים קטנים וחדים עם הילה חומה, מעט גדולים על הבועות
+  for (let i = 0; i < 1500; i++) {
+    const v = Math.min(0.48, Math.max(0.02, 0.24 + (R() + R() + R() - 1.5) * 0.24));
+    const big = R() < 0.035, r = big ? rnd(10, 20) : Math.pow(R(), 1.6) * 6 + 1.6;
     const px = R() * W, py = (1 - v) * H;
-    spot(bx, px, py, r * 1.9, r * 3.4, '#6e3d1a', 0.45, 0.2);
-    spot(bx, px, py, r, r * 1.9, big ? '#120905' : '#1f110a', rnd(0.75, 1), 0.5);
+    spot(bx, px, py, r * 2.1, r * 2.6, '#8a5226', big ? 0.5 : 0.32, 0.15);
+    spot(bx, px, py, r, r * 1.25, big ? '#1a0d06' : '#2c170b', rnd(0.7, 0.98), 0.62);
   }
-  speckle(bx, W, H, 1600, ['#2a170c'], 0.6, 1.8, 0.5);
+  speckle(bx, W, H, 2200, ['#3a1f0e', '#5a3216'], 0.5, 1.4, 0.45);
   return { raw, baked, mixed: cnv(W, H) };
 }
 function sauceCanvas(kind) {
@@ -164,11 +165,12 @@ function sauceCanvas(kind) {
     speckle(x, S, S, 140, ['#3d5a1a', '#5a2a14'], 0.6, 1.5, 0.6);
   } else if (kind === 'pesto') {
     // שמנת פסטו: ירוק־זית בהיר, פסי שמנת, נקודות בזיליקום כהות
-    x.fillStyle = '#a3ac57'; x.fillRect(0, 0, S, S);
-    for (let i = 0; i < 360; i++) spot(x, R() * S, R() * S, rnd(12, 70), rnd(12, 70), R() > 0.5 ? '#b5bb6c' : '#8f9a42', 0.3, 0.2);
-    swirl(x, S, ['rgba(245,238,205,0.3)', 'rgba(70,95,25,0.25)'], 2.2);
-    speckle(x, S, S, 1600, ['#2c4710', '#3f6118'], 0.8, 2.6, 0.85);
-    speckle(x, S, S, 260, ['#efe6c4'], 0.8, 2.2, 0.8);
+    // פסטו ירוק עז כמו בתמונה: גרגרי בזיליקום כהים, כתמי שמן זהובים
+    x.fillStyle = '#5f7d1e'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 420; i++) spot(x, R() * S, R() * S, rnd(10, 60), rnd(10, 60), R() > 0.5 ? '#7a9628' : '#486514', 0.35, 0.2);
+    swirl(x, S, ['rgba(200,190,80,0.22)', 'rgba(40,64,10,0.3)'], 2.2);
+    speckle(x, S, S, 2600, ['#2a420b', '#365512', '#1f330a'], 0.8, 2.8, 0.9);
+    speckle(x, S, S, 500, ['#a8b84a', '#c8c060'], 0.6, 1.8, 0.7);
   } else {
     // רוטב שמנת ושום: לבן־שמנתי, חלק ומבריק, עם פסי מריחה, פירורי שום ומעט פלפל
     x.fillStyle = '#f1e9d6'; x.fillRect(0, 0, S, S);
@@ -202,11 +204,26 @@ function sauceBumpCanvas() {
   x.restore();
   return c;
 }
-function meltCanvas() {
+function meltCanvas(patchy = false) {
   const S = 1024, c = cnv(S, S), x = c.getContext('2d');
-  x.fillStyle = '#efc767'; x.fillRect(0, 0, S, S);
-  for (let i = 0; i < 380; i++) spot(x, R() * S, R() * S, rnd(14, 70), rnd(14, 70), R() > 0.5 ? '#f7dc8e' : '#e2a744', 0.4, 0.2);
-  for (let i = 0; i < 140; i++) { const r = rnd(5, 22), px = R() * S, py = R() * S; spot(x, px, py, r * 1.8, r * 1.8, '#c07a2a', 0.5, 0.2); spot(x, px, py, r, r, '#8a4a18', 0.65, 0.45); }
+  x.fillStyle = '#e6bd66'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 420; i++) spot(x, R() * S, R() * S, rnd(14, 60), rnd(14, 60), R() > 0.45 ? '#f3dc9c' : '#dca448', 0.42, 0.2);
+  for (let i = 0; i < 260; i++) {                      // שלפוחיות שהשחימו קלות — קטנות ולא עגולות לגמרי
+    const r = Math.pow(R(), 1.5) * 9 + 2, px = R() * S, py = R() * S, k = rnd(0.6, 1.5);
+    spot(x, px, py, r * 2 * k, r * 2 / k, '#d9a046', 0.4, 0.15); spot(x, px, py, r * k, r / k, R() < 0.3 ? '#9a5a1c' : '#bf7c2c', 0.55, 0.4);
+  }
+  // שבבי גבינה שנמסו לתוך השכבה: קווים קצרים ומתעקלים בגוון זהוב
+  x.lineCap = 'round';
+  for (let i = 0; i < 2600; i++) {
+    const px = R() * S, py = R() * S, L = rnd(10, 26), a = R() * 6.28, b = rnd(-0.8, 0.8);
+    x.strokeStyle = R() < 0.6 ? `rgba(214,150,52,${rnd(0.4, 0.75)})` : `rgba(250,228,170,${rnd(0.3, 0.6)})`; x.lineWidth = rnd(2, 4.2);
+    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a + b) * L * 0.6, py + Math.sin(a + b) * L * 0.6, px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke();
+  }
+  if (patchy) {                                         // הגבינה נמסה בכתמים והרוטב מציץ ביניהם
+    x.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 150; i++) spot(x, R() * S, R() * S, rnd(18, 70), rnd(18, 70), '#000', rnd(0.55, 0.95), 0.35);
+    x.globalCompositeOperation = 'source-over';
+  }
   // שוליים שקופים — הגבינה נגמרת לפני הקרום
   const g = x.createRadialGradient(512, 512, 330, 512, 512, 512);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
@@ -216,18 +233,18 @@ function meltCanvas() {
 function tomatoFaceCanvas() {
   const S = 256, c = cnv(S, S), x = c.getContext('2d');
   const g = x.createRadialGradient(128, 128, 8, 128, 128, 128);
-  g.addColorStop(0, '#f4a07a'); g.addColorStop(0.35, '#ee6a44'); g.addColorStop(0.8, '#e2472b'); g.addColorStop(0.93, '#d23a22'); g.addColorStop(1, '#b52815');
+  g.addColorStop(0, '#e2643e'); g.addColorStop(0.35, '#d23a22'); g.addColorStop(0.8, '#c22a18'); g.addColorStop(0.93, '#a82014'); g.addColorStop(1, '#8e180c');
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   const n = 3 + ((R() * 2) | 0);
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + 0.3, cx = 128 + Math.cos(a) * 56, cy = 128 + Math.sin(a) * 56;
-    spot(x, cx, cy, 44, 28, 'rgba(246,150,90,0.95)', 0.9, 0.55);           // ג'ל
+    spot(x, cx, cy, 44, 28, 'rgba(228,104,62,0.9)', 0.9, 0.55);           // ג'ל
     for (let s = 0; s < 9; s++) {                                           // גרעינים צהובים
-      x.fillStyle = '#f2d36b'; x.beginPath();
+      x.fillStyle = '#e4bd5c'; x.beginPath();
       x.ellipse(cx + rnd(-24, 24) * Math.abs(Math.sin(a + 1.57)) + rnd(-8, 8), cy + rnd(-12, 12), 4.5, 3, a + rnd(-0.6, 0.6), 0, 7); x.fill();
     }
   }
-  x.strokeStyle = 'rgba(255,235,215,0.75)'; x.lineWidth = 3.5;                // קווי הכוכב הלבנים
+  x.strokeStyle = 'rgba(240,170,130,0.55)'; x.lineWidth = 3;                // קווי הכוכב הלבנים
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + 0.3 + Math.PI / n;
     x.beginPath(); x.moveTo(128, 128); x.lineTo(128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100); x.stroke();
@@ -416,10 +433,10 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
   const doughRaw = new THREE.Color('#dcc39a'), doughBaked = new THREE.Color('#c99050');
   const baseMat = std({ color: doughRaw.clone(), roughness: 0.9 });
   const sauceTex = new Proxy({ red: tex(sauceCanvas('red')), white: tex(sauceCanvas('white')) }, { get: (o, k) => (o[k] ||= tex(sauceCanvas(k))) });
-  const LADLE = { red: 0xc23716, white: 0xf0e6cf, bianca: 0xf0e6cf, rosa: 0xe0773f, pesto: 0xa3ac57 };
+  const LADLE = { red: 0xc23716, white: 0xf0e6cf, bianca: 0xf0e6cf, rosa: 0xe0773f, pesto: 0x5f7d1e };
   const sauceMat = std({ map: sauceTex.red, roughness: 0.28, envMapIntensity: 0.7, bumpMap: tex(sauceBumpCanvas(), { srgb: false }), bumpScale: 2.2 });
   // גבינה צהובה מגוררת + שכבה נמסה
-  const SHRED_RAW = new THREE.Color('#ffffff'), SHRED_BAKED = new THREE.Color('#f0c463');
+  const SHRED_RAW = new THREE.Color('#ffffff'), SHRED_BAKED = new THREE.Color('#e8bb5c');
   const shredMat = std({ color: SHRED_RAW.clone(), roughness: 0.42, envMapIntensity: 0.5 });
   // שבבי גבינה מגוררת: עבים, מעוגלים ומתולתלים — כמה צורות שונות
   const shredGeos = [0, 1, 2, 3].map((k) => {
@@ -433,7 +450,8 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     return g;
   });
   const meltBump = tex(noiseCanvas(256, 7, 60, 210), { srgb: false, repeat: [2, 2] });
-  const meltMat = std({ map: tex(meltCanvas()), bumpMap: meltBump, bumpScale: 1.2, transparent: true, opacity: 0, roughness: 0.32, envMapIntensity: 0.7, depthWrite: false });
+  const meltFull = tex(meltCanvas()), meltPatchy = tex(meltCanvas(true));
+  const meltMat = std({ map: meltFull, bumpMap: meltBump, bumpScale: 1.2, transparent: true, opacity: 0, roughness: 0.42, envMapIntensity: 0.55, depthWrite: false });
 
   function paintBake(t) {
     const x = crust.mixed.getContext('2d');
@@ -444,7 +462,9 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     crustMat.bumpScale = 1.4 + t * 1.2;
     shredMat.color.copy(SHRED_RAW).lerp(SHRED_BAKED, t);
     meltMat.opacity = Math.min(0.97, t * 1.3);
-    if (pizza) { pizza.userData.cheese.scale.y = 1 - 0.7 * t; pizza.userData.toppings.scale.y = 1 - 0.18 * t; }
+    const wantMelt = baseKind === 'pesto' ? meltPatchy : meltFull;
+    if (meltMat.map !== wantMelt) { meltMat.map = wantMelt; meltMat.needsUpdate = true; }
+    if (pizza) { pizza.userData.cheese.scale.y = 1 - 0.82 * t; pizza.userData.toppings.scale.y = 1 - 0.18 * t; }
     if (G.ready) for (const [m, to, r] of bakeList()) {
       if (!m.userData.c0) m.userData.c0 = m.color.clone(), m.userData.r0 = m.roughness;
       m.color.copy(m.userData.c0).lerp(to, t);
@@ -456,18 +476,18 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     if (_bl) return _bl;
     const C = (h) => new THREE.Color(h);
     _bl = [
-      [M.tomSkin, C('#7e1a0e'), 0.3], ...M.tomFace.map((m) => [m, C('#c9806a'), 0.3]),
+      [M.tomSkin, C('#7e1a0e'), 0.3], ...M.tomFace.map((m) => [m, C('#a83a26'), 0.45]),
       ...M.olive.map((m) => [m, m.color.clone().multiplyScalar(0.72).lerp(C('#6b5a1e'), 0.3)]),
       ...M.kala.map((m) => [m, m.color.clone().multiplyScalar(0.8)]),
       ...M.tuna.map((m) => [m, C('#d6a07a'), 0.6]),
-      [M.onionSkin, C('#4f1d3c')], [M.onionFlesh, C('#d9a57a')],
+      [M.onionSkin, C('#4f1d3c')], [M.onionFlesh, C('#c8907a')],
       ...M.chili.map((m) => [m, C('#4c7d26'), 0.35]),
       [M.feta, C('#f0d7a4'), 0.5],
-      ...M.garlic.map((m) => [m, C('#b9783a')]),
+      ...M.garlic.map((m) => [m, C('#c98f48')]),
       ...M.corn.map((m) => [m, m.color.clone().lerp(C('#d9952a'), 0.45), 0.3]),
       ...M.sweet.map((m) => [m, m.color.clone().lerp(C('#8a3f12'), 0.42), 0.4]),
-      ...M.sweetRoast.map((m) => [m, m.color.clone().lerp(C('#a24c18'), 0.22), 0.4]),
-      [M.tomRSkin, C('#6a160c'), 0.3], ...M.tomRFace.map((m) => [m, m.color.clone().lerp(C('#7a2a18'), 0.25), 0.3]),
+      ...M.sweetRoast.map((m) => [m, m.color.clone().lerp(C('#9a4614'), 0.25), 0.7]),
+      [M.tomRSkin, C('#6a160c'), 0.3], ...M.tomRFace.map((m) => [m, m.color.clone().lerp(C('#8a2414'), 0.15), 0.3]),
       [M.mushSkin, C('#4e3420'), 0.4], ...M.mushFlesh.map((m) => [m, m.color.clone().lerp(C('#a88458'), 0.4), 0.4]),
       ...M.caraOnion.map((m) => [m, m.color.clone().multiplyScalar(0.8)])
     ];
@@ -491,7 +511,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     g.rotateX(-Math.PI / 2); return g;
   }
   function rimGeo(seed) {
-    const RR = 1.36, r = 0.2;
+    const RR = 1.36, r = 0.215;
     const g = new THREE.TorusGeometry(RR, r, 44, 240);
     const p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
@@ -499,8 +519,8 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       const a = Math.atan2(v.y, v.x);
       c.set(Math.cos(a) * RR, Math.sin(a) * RR, 0);
       const off = v.clone().sub(c);
-      const big = (fbm(Math.cos(a) * 2.2 + seed, Math.sin(a) * 2.2, 0.5) - 0.5) * 0.85;
-      const bub = (fbm(v.x * 7, v.y * 7, v.z * 7 + seed) - 0.5) * 0.35;
+      const big = (fbm(Math.cos(a) * 2.2 + seed, Math.sin(a) * 2.2, 0.5) - 0.5) * 0.5;
+      const bub = (fbm(v.x * 7, v.y * 7, v.z * 7 + seed) - 0.5) * 0.3 + (fbm(v.x * 19, v.y * 19, v.z * 19 + seed) - 0.5) * 0.14;
       off.multiplyScalar(1 + big + bub);
       if (off.z < 0) off.z *= 0.3;
       off.z *= 0.85;
@@ -515,15 +535,15 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
   function initToppings() {
     if (G.ready) return; G.ready = true;
     // עגבניות שרי חצויות: כיפה אדומה מבריקה + פנים עם גרעינים
-    M.tomSkin = std({ color: 0xc8261a, roughness: 0.16, envMapIntensity: 0.9 });
-    M.tomFace = [0, 1, 2].map(() => std({ map: tex(tomatoFaceCanvas()), roughness: 0.22, envMapIntensity: 0.8 }));
+    M.tomSkin = std({ color: 0xb8200f, roughness: 0.3, envMapIntensity: 0.7 });
+    M.tomFace = [0, 1, 2].map(() => std({ map: tex(tomatoFaceCanvas()), roughness: 0.5, envMapIntensity: 0.45 }));
     G.tomDome = new THREE.SphereGeometry(0.11, 28, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     G.tomFace = new THREE.CircleGeometry(0.108, 32); G.tomFace.rotateX(-Math.PI / 2);
     // זיתים ירוקים: טבעות עבות בצבע ירוק־צהבהב
     M.olive = [std({ color: 0xa59b35, roughness: 0.38, envMapIntensity: 0.6 }), std({ color: 0x9a8f2c, roughness: 0.38, envMapIntensity: 0.6 }), std({ color: 0xb0a443, roughness: 0.4, envMapIntensity: 0.6 })];
     G.olive = [0, 1, 2].map((k) => { const g = new THREE.ExtrudeGeometry(ringShape(0.058, 0.026, 0.04, k * 2), { depth: 0.032, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 3, curveSegments: 24 }); g.rotateX(-Math.PI / 2); return g; });
     // קלמטה: חצי זית מוארך, חום־בורדו מבריק
-    M.kala = [std({ color: 0x5a2622, roughness: 0.16, envMapIntensity: 1 }), std({ color: 0x4a1d20, roughness: 0.18, envMapIntensity: 1 }), std({ color: 0x6a332b, roughness: 0.17, envMapIntensity: 1 })];
+    M.kala = [std({ color: 0x5a2622, roughness: 0.34, envMapIntensity: 0.6 }), std({ color: 0x4a1d20, roughness: 0.34, envMapIntensity: 0.6 }), std({ color: 0x6a332b, roughness: 0.34, envMapIntensity: 0.6 })];
     M.kalaFace = std({ map: tex(kalaFaceCanvas()), roughness: 0.4 });
     G.kala = new THREE.SphereGeometry(0.06, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
     G.kalaFace = new THREE.CircleGeometry(0.06, 28); G.kalaFace.rotateX(-Math.PI / 2);
@@ -532,8 +552,8 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     M.tuna = ['#f3ddcf', '#ead0be', '#f7e6da'].map((c) => std({ color: c, map: tunaTex, roughness: 0.82 }));
     G.tuna = [0, 1, 2, 3].map((k) => { const g = new THREE.ExtrudeGeometry(noisyShape(rnd(0.035, 0.055), 0.4, k * 3 + 1, 18), { depth: 0.008, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.004, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.scale(1.4, 1, 0.8); return g; });
     // בצל סגול: טבעות שלמות, קליפה סגולה ובשר לבן
-    M.onionSkin = std({ color: 0x8a2f6c, roughness: 0.3, envMapIntensity: 0.6 });
-    M.onionFlesh = std({ color: 0xefe3ec, roughness: 0.3, envMapIntensity: 0.6, transparent: true, opacity: 0.92 });
+    M.onionSkin = std({ color: 0x7a2860, roughness: 0.4, envMapIntensity: 0.5 });
+    M.onionFlesh = std({ color: 0xdcb4cc, roughness: 0.4, envMapIntensity: 0.5, transparent: true, opacity: 0.85 });
     // פלפל חריף: טבעות דקות ירוקות בהירות עם גרעינים
     M.chili = [std({ color: 0x74bd3c, roughness: 0.24, envMapIntensity: 0.8 }), std({ color: 0x62ab2e, roughness: 0.24, envMapIntensity: 0.8 })];
     M.seed = std({ color: 0xf2ecd2, roughness: 0.5 });
@@ -548,13 +568,13 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       G.feta.translate(0, 0, -0.025); }
     // שום קונפי: שיניים שלמות, שמנתי־זהוב ומבריק משמן
     const gTex = [0, 1, 2].map(() => tex(garlicCanvas()));
-    M.garlic = ['#c98a45', '#bd7c3a', '#d39a55'].map((c, i) => { const m = new THREE.MeshPhysicalMaterial({ color: c, map: gTex[i], roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 }); m.envMapIntensity = 1.1; return m; });
+    M.garlic = ['#dcae66', '#d2a05a', '#e3b872'].map((c, i) => { const m = new THREE.MeshPhysicalMaterial({ color: c, map: gTex[i], roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25 }); m.envMapIntensity = 0.8; return m; });
     G.garlic = (() => {
-      const g = new THREE.SphereGeometry(0.05, 26, 16); g.scale(1.75, 0.72, 0.95);
+      const g = new THREE.SphereGeometry(0.05, 26, 16); g.scale(1.5, 0.85, 1.05);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), u = x / 0.0875;                       // -1..1 לאורך
-        const taper = u > 0 ? 1 - u * u * 0.55 : 1 - u * u * 0.15;   // קצה מחודד
+        const taper = u > 0 ? 1 - u * u * 0.32 : 1 - u * u * 0.1;   // קצה מעט מחודד
         p.setY(i, p.getY(i) * taper); p.setZ(i, p.getZ(i) * taper + u * u * 0.03); // קימור
       }
       g.computeVertexNormals(); return g;
@@ -575,8 +595,8 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       return g;
     });
     // פטריות: פרוסת פטרייה בחתך — כיפה וגבעול. שוליים חומים ופנים בהיר
-    M.mushSkin = std({ color: '#7d5b3f', roughness: 0.6 });
-    M.mushFlesh = ['#e6d6ba', '#dccaa9', '#eadcc3'].map((c) => std({ color: c, roughness: 0.55, envMapIntensity: 0.5 }));
+    M.mushSkin = std({ color: '#6b4a2e', roughness: 0.55 });
+    M.mushFlesh = ['#d2b994', '#c8ad86', '#dac3a0'].map((c) => std({ color: c, roughness: 0.5, envMapIntensity: 0.5 }));
     G.mush = [0, 1, 2].map((k) => {
       const sh = new THREE.Shape(), W = 0.088 * (1 + k * 0.06), H = 0.076 * (1 - k * 0.05), sw = 0.026, sl = 0.066;
       sh.moveTo(-sw, -sl);
@@ -602,33 +622,33 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       g.computeVertexNormals(); return g;
     })();
     // בטטה צלויה (למיוחדות): נתחים גדולים ולא אחידים, צלויים מראש — כתום עם שוליים מקורמלים
-    M.sweetRoast = ['#f7a040', '#f29436', '#fbab4c'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.4, vertexColors: true }));
+    M.sweetRoast = ['#d97a2e', '#cf6f26', '#e08634'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.6, vertexColors: true }));
     G.sweetRoast = [0, 1, 2, 3].map((k) => {
-      const a = 0.21 + k * 0.015, b = 0.07, c = 0.145 - k * 0.01;
+      const a = 0.165 + k * 0.012, b = 0.09, c = 0.125 - k * 0.008;
       const g = new RoundedBoxGeometry(a, b, c, 4, 0.02);
       const p = g.attributes.position, col = [];
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
         p.setXYZ(i, x * (1 + Math.sin(z * 40 + k * 2) * 0.1) + Math.sin(y * 50 + k) * 0.004, y * (1 + Math.sin(x * 45 + k) * 0.1), z * (1 + Math.sin(x * 38 + k * 3) * 0.12));
         const e = Math.abs(x) / (a / 2) + Math.abs(y) / (b / 2) * 0.6 + Math.abs(z) / (c / 2);
-        const d = 1 - Math.pow(clamp01((e - 1.25) / 0.8), 0.6) * 0.7 - (y > b * 0.25 ? 0.4 * Math.pow(Math.max(0, Math.sin(x * 70 + k) * Math.sin(z * 60 + k * 2)), 1.5) : 0);   // צלוי: שוליים ונקודות שחומות
-        col.push(1 - (1 - d) * 0.45, 1 - (1 - d) * 0.65, 1 - (1 - d) * 0.75);
+        const d = Math.max(0.08, 1 - Math.pow(clamp01((e - 1.15) / 0.75), 0.55) * 0.92 - (y > b * 0.25 ? 0.55 * Math.pow(Math.max(0, Math.sin(x * 70 + k) * Math.sin(z * 60 + k * 2)), 1.3) : 0));   // צלוי: שוליים ונקודות שחומות
+        col.push(1 - (1 - d) * 0.6, 1 - (1 - d) * 0.8, 1 - (1 - d) * 0.88);
       }
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
       return g;
     });
     // עגבניות שרי צלויות (למיוחדות): חצויות לאורך — חתך אליפטי עם שני חדרי זרעים, קליפה מקומטת ושוליים שחומים
     const tomRCanvas = (k) => {
-      const W = 128, H = 192, c = cnv(W, H), x = c.getContext('2d');
-      x.fillStyle = '#a8200f'; x.beginPath(); x.ellipse(W / 2, H / 2, W / 2, H / 2, 0, 0, 7); x.fill();
-      x.fillStyle = '#c93a1f'; x.beginPath(); x.ellipse(W / 2, H / 2, W * 0.42, H * 0.44, 0, 0, 7); x.fill();
+      const W = 160, H = 170, c = cnv(W, H), x = c.getContext('2d');
+      x.fillStyle = '#8e180a'; x.beginPath(); x.ellipse(W / 2, H / 2, W / 2, H / 2, 0, 0, 7); x.fill();
+      x.fillStyle = '#b82512'; x.beginPath(); x.ellipse(W / 2, H / 2, W * 0.42, H * 0.44, 0, 0, 7); x.fill();
       for (const sx of [-1, 1]) {                       // שני חדרי זרעים לאורך
         const g = x.createRadialGradient(W / 2 + sx * W * 0.2, H / 2, 2, W / 2 + sx * W * 0.2, H / 2, H * 0.34);
-        g.addColorStop(0, '#e2743c'); g.addColorStop(0.7, '#d25426'); g.addColorStop(1, 'rgba(201,58,31,0)');
+        g.addColorStop(0, '#d8552a'); g.addColorStop(0.7, '#c43a1a'); g.addColorStop(1, 'rgba(184,37,18,0)');
         x.fillStyle = g; x.beginPath(); x.ellipse(W / 2 + sx * W * 0.2, H / 2, W * 0.16, H * 0.33, 0, 0, 7); x.fill();
         for (let i = 0; i < 9; i++) { x.fillStyle = 'rgba(240,200,110,.85)'; x.beginPath(); x.ellipse(W / 2 + sx * W * rnd(0.14, 0.26), H / 2 + rnd(-0.27, 0.27) * H, 3, 4.5, rnd(0, 3), 0, 7); x.fill(); }
       }
-      x.fillStyle = '#d8503a'; x.fillRect(W / 2 - 4, H * 0.12, 8, H * 0.76);   // הליבה באמצע
+      x.fillStyle = '#c8402a'; x.fillRect(W / 2 - 4, H * 0.12, 8, H * 0.76);   // הליבה באמצע
       for (let i = 0; i < 16; i++) {                    // צלייה: כתמים כהים בשוליים
         const t = R() * 6.28, r = rnd(0.78, 1);
         spot(x, W / 2 + Math.cos(t) * W / 2 * r, H / 2 + Math.sin(t) * H / 2 * r, rnd(8, 20), rnd(8, 20), R() < 0.4 ? '#2a0e06' : '#5a1a0a', 0.55, 0.3);
@@ -636,28 +656,28 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       return c;
     };
     M.tomRSkin = new THREE.MeshPhysicalMaterial({ color: 0x9c1c0e, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.25 });
-    M.tomRFace = [0, 1, 2].map((k) => new THREE.MeshPhysicalMaterial({ map: tex(tomRCanvas(k)), roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2 }));
+    M.tomRFace = [0, 1, 2].map((k) => new THREE.MeshPhysicalMaterial({ map: tex(tomRCanvas(k)), roughness: 0.6, clearcoat: 0, envMapIntensity: 0.35 }));
     G.tomRDome = [0, 1].map((k) => {
       const g = new THREE.SphereGeometry(0.095, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
       const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); const w = 1 + Math.sin(Math.atan2(z, x) * 9 + k) * 0.05; p.setXYZ(i, x * w * 0.82, p.getY(i) * 0.55, z * w * 1.25); } // מקומט וצנוח מהצלייה
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); const w = 1 + Math.sin(Math.atan2(z, x) * 9 + k) * 0.05; p.setXYZ(i, x * w * 0.97, p.getY(i) * 0.6, z * w * 1.06); } // מקומט וצנוח מהצלייה
       g.computeVertexNormals(); return g;
     });
-    G.tomRFace = (() => { const g = new THREE.CircleGeometry(0.095, 32); g.rotateX(-Math.PI / 2); g.scale(0.82, 1, 1.25); return g; })();
+    G.tomRFace = (() => { const g = new THREE.CircleGeometry(0.095, 32); g.rotateX(-Math.PI / 2); g.scale(0.97, 1, 1.06); return g; })();
     // עלי בזיליקום: עלה מקומר, ירוק מבריק עם עורק
-    M.basil = ['#2f6e17', '#3a7d1d', '#285f12'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide }));
+    M.basil = ['#123a08', '#184609', '#0f3306'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.35, envMapIntensity: 0.5, side: THREE.DoubleSide }));
     G.basil = [0, 1, 2].map((k) => {
-      const L = 0.19 * (1 + k * 0.1), W = 0.1 * (1 + k * 0.08), sh = new THREE.Shape();
+      const L = 0.16 * (1 + k * 0.1), W = 0.085 * (1 + k * 0.08), sh = new THREE.Shape();
       sh.moveTo(0, -L * 0.55); sh.bezierCurveTo(W, -L * 0.35, W * 0.9, L * 0.3, 0, L * 0.6); sh.bezierCurveTo(-W * 0.9, L * 0.3, -W, -L * 0.35, 0, -L * 0.55);
       const g = new THREE.ShapeGeometry(sh, 14), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, (x * x) * 3.2 - Math.abs(x) * 0.12 + Math.sin((y / L) * 3) * 0.004); } // מקומר עם קפל באמצע
       g.rotateX(-Math.PI / 2); g.computeVertexNormals(); return g;
     });
     // מוצרלה בייבי: כדורים לבנים חלקים, קצת משוטחים
-    M.babyMozz = new THREE.MeshPhysicalMaterial({ color: 0xfdfbf5, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color(0xffffff) });
-    G.babyMozz = (() => { const g = new THREE.SphereGeometry(0.11, 28, 18); g.scale(1, 0.8, 1); return g; })();
+    M.babyMozz = new THREE.MeshPhysicalMaterial({ color: 0xf2eee4, roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.3, sheen: 0.3, sheenColor: new THREE.Color(0xfff6e0) });
+    G.babyMozz = (() => { const g = new THREE.SphereGeometry(0.104, 32, 20); g.scale(1, 0.72, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0) { const k = 1 + (-y / 0.075) * 0.25; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } } g.computeVertexNormals(); return g; })();
     // בצל מקורמל: רצועות חומות־זהובות מתולתלות ומבריקות
-    M.caraOnion = ['#6f3a12', '#84461a', '#5c2e0e', '#9a5a22'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 }));
+    M.caraOnion = ['#8a4614', '#a35a1c', '#76380e', '#b8692a'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.15 }));
     G.caraOnion = [0, 1, 2, 3].map((k) => {
       const pts = [], L = rnd(0.2, 0.28);
       for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push(new THREE.Vector3((u - 0.5) * L, Math.sin(u * Math.PI) * 0.012, Math.sin(u * Math.PI * (1.4 + k * 0.3) + k) * 0.03)); }
@@ -743,7 +763,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
       case 'basil': {
         const m = mesh(pick(G.basil), pick(M.basil)); m.position.y = 0.03; m.rotation.set(rnd(-0.1, 0.1), R() * 6, rnd(-0.1, 0.1)); m.scale.setScalar(rnd(0.9, 1.2)); g.add(m); break;
       }
-      case 'babyMozz': { const m = mesh(G.babyMozz, M.babyMozz); m.position.y = 0.06; m.scale.setScalar(rnd(0.85, 1.15)); g.add(m); break; }
+      case 'babyMozz': { const m = mesh(G.babyMozz, M.babyMozz); m.position.y = 0.035; m.scale.setScalar(rnd(0.85, 1.15)); g.add(m); break; }
       case 'caraOnion': {
         const n = 4 + ((R() * 3) | 0);   // ערימה קטנה של רצועות
         for (let i = 0; i < n; i++) { const m = mesh(pick(G.caraOnion), pick(M.caraOnion)); m.position.set(rnd(-0.07, 0.07), 0.014 + i * 0.007, rnd(-0.07, 0.07)); m.rotation.set(0, R() * 6, 0); g.add(m); }
@@ -777,7 +797,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
   function addCheese(animated) {
     const ud = pizza.userData;
     ud.cheese.clear();
-    const N = (baseKind === 'white' ? 1500 : baseKind === 'red' ? 1300 : 820) / shredGeos.length | 0;   // במיוחדות פחות גבינה — הרוטב נראה
+    const N = (baseKind === 'white' ? 1300 : baseKind === 'red' ? 1100 : baseKind === 'pesto' ? 300 : 620) / shredGeos.length | 0;   // במיוחדות פחות גבינה — הרוטב נראה
     const sc = ['#f3d277', '#efca68', '#f6da88', '#eac160', '#f5d680'].map((h) => new THREE.Color(h));
     const parts = shredGeos.map((geo) => {
       const im = new THREE.InstancedMesh(geo, shredMat, N);
@@ -1886,6 +1906,7 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
     paintBake(0.82);
     const post = postToppings; post.forEach(addTopping);
     await wait(2.2);
+    for (const d of drops.splice(0)) { d.obj.visible = true; d.obj.position.copy(d.rest); d.obj.quaternion.copy(d.restQ); d.obj.scale.copy(d.baseScale); }   // מה שעוד נופל — נוחת מיד
     const bb = new THREE.Box3().setFromObject(pizza.userData.rim), p = pizza.getWorldPosition(V()), sz = bb.getSize(V());
     const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
     const d = (Math.max(sz.x, sz.z) / 2) * fit / Math.tan((14 * Math.PI) / 180);
@@ -1986,7 +2007,9 @@ export function createPizzaScene(canvasEl, { fadeEl, onCut } = {}) {
 
   return {
     playIntro, skipIntro, fastForward, setBase, setToppings, bake, newPizza, snapshot, portrait, setBoxName, setStack, setSauceKind,
-    get state() { return state; }
+    get state() { return state; },
+    _bake: (t) => paintBake(t),
+    get _dbg() { return { pieces: pizza && Object.fromEntries(Object.entries(pizza.userData.pieces).map(([k, v]) => [k, v.length])), post: postToppings, pending: pendingToppings, drops: drops.length }; }
   };
 }
 

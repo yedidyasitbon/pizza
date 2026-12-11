@@ -1,162 +1,236 @@
 /* =========================================================
    קינוח: קלצונה שוקולד על צלחת — מסתובבת לאט בתלת־ממד.
-   פני הקלצונה הם צילום אמיתי (מבט מלמעלה); הצורה נבנית מקו המתאר
-   של הצילום ומקבלת נפח מעוגל, כך שהיא נראית אמיתית מכל זווית
+   צורה של חצי סהר, שוליים מקופלים כמו חבל, בצק זהוב עם כתמי אפייה,
+   הרבה אבקת סוכר ופסי סירופ שוקולד מבריקים שמצטלבים
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sceneKit } from './scene.js?v=48';
+import { sceneKit } from './scene.js?v=63';
 
-const { tex, std, cnv, burntWoodCanvas, noiseCanvas } = sceneKit;
+const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const lerp = (a, b, t) => a + (b - a) * t;
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let R = rng(5);
+const rnd = (a, b) => a + R() * (b - a);
 
-// קו המתאר של הקלצונה בתמונה (0..1), נלקח מהצילום
-const HULL = [[0.008,0.2847],[0.0444,0.1901],[0.0462,0.1866],[0.0514,0.1814],[0.0636,0.1709],[0.0707,0.1709],[0.9877,0.4733],[0.9894,0.475],[0.9912,0.5083],[0.9894,0.538],[0.9735,0.5853],[0.9295,0.6745],[0.9084,0.6955],[0.8468,0.7478],[0.8292,0.7582],[0.8081,0.7704],[0.7835,0.7825],[0.7677,0.7894],[0.7624,0.7912],[0.4167,0.8277],[0.4133,0.8277],[0.1423,0.7031],[0.1371,0.6996],[0.0934,0.6441],[0.0899,0.6389],[0.0776,0.6198],[0.0424,0.5538],[0.0265,0.5189],[0.0212,0.4962],[0.0176,0.4788],[0.0158,0.4631],[0.0102,0.3915],[0.0081,0.3198]];
-const SZ = 2.45;                        // גודל התמונה בעולם
-const HM = 0.36, DR = 0.55;             // גובה מרבי, רוחב הקימור בשוליים
-const CX = HULL.reduce((s, p) => s + p[0], 0) / HULL.length, CY = HULL.reduce((s, p) => s + p[1], 0) / HULL.length;
-
-// מרחק חתום מקו המתאר (חיובי בפנים) והנקודה הקרובה על הקו
-function sdf(u, v) {
-  let best = 1e9, bu = u, bv = v, inside = true;
-  for (let i = 0; i < HULL.length; i++) {
-    const [ax, ay] = HULL[i], [bx, by] = HULL[(i + 1) % HULL.length];
-    const ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey || 1e-9;
-    if (ex * (v - ay) - ey * (u - ax) < 0) inside = false;
-    const t = Math.max(0, Math.min(1, ((u - ax) * ex + (v - ay) * ey) / l2));
-    const px = ax + ex * t, py = ay + ey * t, d = Math.hypot(u - px, v - py);
-    if (d < best) { best = d; bu = px; bv = py; }
-  }
-  return { d: inside ? best : -best, bu, bv };
+/* ---------- צורה: a לאורך הקשת (0..π), v מהקפל (0) אל השוליים הסגורים (1) ---------- */
+const H = 0.5, ZOFF = 0.5;
+const outer = (a) => [Math.cos(a) * 1.0, Math.sin(a) * 0.95];
+const inner = (a) => [Math.cos(a) * 0.94, Math.sin(a) * 0.2];       // הקפל מתעקל פנימה — צורת סהר
+const prof = (v) => Math.pow(v, 0.5) * Math.pow(1 - v, 0.32) / 0.58;
+function surf(a, v, lift = 0) {
+  const [ox, oz] = outer(a), [ix, iz] = inner(a);
+  const x = lerp(ix, ox, v), z = lerp(iz, oz, v);
+  const bump = 1 + 0.05 * Math.sin(a * 9 + v * 4) * Math.sin(v * Math.PI);   // לא חלק לגמרי
+  return V(x, H * prof(Math.min(0.999, Math.max(0.001, v))) * Math.pow(Math.sin(a), 0.45) * bump + lift, z - ZOFF);
 }
+const uvOf = (x, z) => [x * 0.5 + 0.5, (z + ZOFF + 0.1) / 1.0];
 
 function calzoneGeo() {
-  const N = 220, pos = [], uv = [], idx = [], out = [];
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    let u = i / N, v = j / N; const s = sdf(u, v); let y = 0.012;
-    if (s.d > 0) {
-      const t = Math.min(1, (s.d * SZ) / DR);
-      y = HM * (1 - Math.pow(1 - t, 2.3)) * (0.9 + 0.1 * t) + 0.012;
-      out.push(false);
-    } else {
-      // נקודה בחוץ: נצמדת לקו המתאר בגובה הצלחת
-      u = s.bu; v = s.bv; out.push(true);
-    }
-    pos.push((u - 0.5) * SZ, y, (v - 0.5) * SZ);
-    // מזיזים קצת פנימה כדי לא לדגום את השקיפות שבקצה
-    uv.push(u + (CX - u) * 0.012, 1 - (v + (CY - v) * 0.012));
+  const NA = 120, NV = 48, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= NA; i++) for (let j = 0; j <= NV; j++) {
+    const p = surf((Math.PI * i) / NA, j / NV); pos.push(p.x, p.y, p.z); uv.push(i / NA, 0.08 + 0.84 * (j / NV));   // לאורך המשטח — בלי מריחה בצדדים
   }
-  const W = N + 1;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const a = j * W + i, b = a + W, c = a + 1, d = b + 1;
-    if (!(out[a] && out[b] && out[c])) idx.push(a, b, c);
-    if (!(out[b] && out[d] && out[c])) idx.push(b, d, c);
+  for (let i = 0; i < NA; i++) for (let j = 0; j < NV; j++) {
+    const a = i * (NV + 1) + j, b = a + NV + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeVertexNormals();
-  return g;
+  g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-// מפת חספוס מהצילום: השוקולד מבריק, הבצק מט
-function roughCanvas(img) {
-  const S = 512, c = cnv(S, S), x = c.getContext('2d'); x.drawImage(img, 0, 0, S, S);
-  const d = x.getImageData(0, 0, S, S), p = d.data;
-  for (let k = 0; k < p.length; k += 4) {
-    const r = p[k], g = p[k + 1], b = p[k + 2], lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-    const choc = lum < 0.32 && r > b ? 1 : 0, sugar = lum > 0.82 ? 1 : 0;
-    const v = choc ? 0.16 : sugar ? 0.95 : 0.7;
-    p[k] = p[k + 1] = p[k + 2] = Math.round(v * 255); p[k + 3] = 255;
+/* ---------- טקסטורות ---------- */
+// בצק אפוי: זהוב, אזורים שחומים יותר, נקודות חרוכות קטנות ("עור נמר")
+function doughCanvas() {
+  const S = 1024, c = cnv(S, S), x = c.getContext('2d');
+  const g = x.createRadialGradient(S / 2, S * 0.5, 60, S / 2, S * 0.5, S * 0.62);
+  g.addColorStop(0, '#d09040'); g.addColorStop(0.55, '#d89c4c'); g.addColorStop(1, '#c07a32');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 300; i++) spot(x, rnd(0, S), rnd(0, S), rnd(18, 80), rnd(14, 60), R() < 0.5 ? '#e6b46a' : '#b06a26', rnd(0.15, 0.32), 0.15);
+  for (let i = 0; i < 70; i++) spot(x, rnd(S * 0.1, S * 0.9), rnd(S * 0.2, S * 0.8), rnd(25, 70), rnd(18, 50), '#9e5a20', rnd(0.18, 0.34), 0.2);   // אזורים שהשחימו יותר
+  for (let i = 0; i < 650; i++) {                      // נקודות נמר: עיגולים קטנים וחדים עם הילה
+    const r = Math.pow(R(), 1.6) * 5 + 1.4, px = rnd(0, S), py = rnd(0, S);
+    spot(x, px, py, r * 2.2, r * 2.4, '#8a5226', 0.3, 0.15);
+    spot(x, px, py, r, r * 1.15, R() < 0.5 ? '#2c170b' : '#45240f', rnd(0.65, 0.95), 0.6);
   }
-  x.putImageData(d, 0, 0); return c;
+  speckle(x, S, S, 1400, ['#5a3216', '#3a1f0e'], 0.5, 1.4, 0.4);
+  return c;
 }
-
-const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-let imgP = null;
-const photo = () => (imgP ||= loadImg(new URL('../images/desserts/calzone-tex.webp', import.meta.url).href));
-
-export async function makeCalzone() {
-  const img = await photo();
-  const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
-  const rough = tex(roughCanvas(img), { srgb: false });
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(calzoneGeo(), new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, metalness: 0, envMapIntensity: 0.35, toneMapped: false }));   // צבעי הצילום כמו שהם
-  top.castShadow = top.receiveShadow = true; g.add(top);
-  // טיפות שוקולד שנזלו לצלחת
-  const choc = new THREE.MeshPhysicalMaterial({ color: 0x2a1206, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 });
-  for (const [x, z, r, sx] of [[0.42, 0.62, 0.075, 1.5], [-0.35, 0.58, 0.06, 1.2], [1.02, 0.28, 0.055, 1.3], [-0.9, 0.42, 0.05, 1.1]]) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12), choc);
-    m.scale.set(sx, 0.28, 1); m.position.set(x, 0.006, z); m.receiveShadow = true; g.add(m);
+// אבקת סוכר: שכבה לבנה צפופה במרכז, דלילה בשוליים
+function sugarCanvas() {
+  const S = 1024, c = cnv(S, S), x = c.getContext('2d');
+  for (let i = 0; i < 40; i++) spot(x, S / 2 + rnd(-320, 320), S * 0.5 + rnd(-150, 150), rnd(30, 90), rnd(24, 70), '#ffffff', rnd(0.12, 0.3), 0.15);
+  for (let i = 0; i < 260000; i++) {
+    const px = rnd(0, S), py = rnd(0, S), d = Math.hypot((px - S / 2) / (S * 0.42), (py - S * 0.5) / (S * 0.3));
+    if (R() > 1.7 - d * 0.9) continue;
+    x.fillStyle = `rgba(255,255,255,${rnd(0.5, 1)})`; const r = rnd(0.8, 2.4); x.fillRect(px, py, r, r);
   }
-  return g;
+  return c;
 }
-
 function plateSugarCanvas() {
   const S = 512, c = cnv(S, S), x = c.getContext('2d');
-  for (let i = 0; i < 9000; i++) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * S * 0.49, cx = S / 2 + Math.cos(a) * r, cy = S / 2 + Math.sin(a) * r;
-    if (Math.random() > 0.35 + 0.65 * Math.max(0, Math.sin(a * 2 + 1) * Math.cos(r * 0.02))) continue;
-    x.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.6})`; x.fillRect(cx, cy, 1.3, 1.3);
+  for (let i = 0; i < 5000; i++) {
+    const a = rnd(0, 6.28), r = Math.sqrt(R()) * S * 0.48;
+    x.fillStyle = `rgba(255,255,255,${rnd(0.3, 0.85)})`; const s = rnd(0.8, 2); x.fillRect(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, s, s);
   }
   return c;
 }
 
-// צלחת קרמיקה לבנה חלקה עם שוליים רחבים
+/* ---------- הקלצונה עם הסירופ והסוכר ---------- */
+const MAT = {};
+function mats() {
+  if (MAT.dough) return MAT;
+  const bump = tex(noiseCanvas(256, 24, 60, 200), { repeat: [3, 3], srgb: false });
+  MAT.dough = std({ map: tex(doughCanvas()), roughness: 0.82, bumpMap: bump, bumpScale: 2.6, envMapIntensity: 0.3 });
+  MAT.rim = std({ map: MAT.dough.map, color: 0xffe6c4, roughness: 0.82, bumpMap: bump, bumpScale: 1.6, envMapIntensity: 0.3 });
+  MAT.sugar = new THREE.MeshStandardMaterial({ map: tex(sugarCanvas()), transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  MAT.choc = new THREE.MeshPhysicalMaterial({ color: 0x2a1207, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.6 });
+  MAT.dot = new THREE.PointsMaterial({ color: 0xffffff, size: 0.018, transparent: true, opacity: 0.95, depthWrite: false });
+  return MAT;
+}
+// שוליים מקופלים: צינור לאורך הקשת עם פיתול, כמו חבל
+function ropeGeo() {
+  const pts = [];
+  for (let i = 0; i <= 80; i++) { const a = lerp(0.03, 0.97, i / 80) * Math.PI, p = surf(a, 1.0); pts.push(V(p.x, 0.035, p.z)); }
+  const curve = new THREE.CatmullRomCurve3(pts), TS = 420, RS = 12;
+  const g = new THREE.TubeGeometry(curve, TS, 0.095, RS, false), p = g.attributes.position;
+  for (let i = 0; i <= TS; i++) {
+    const u = i / TS, c = curve.getPointAt(u), taper = Math.min(1, Math.min(u, 1 - u) * 10);
+    for (let j = 0; j <= RS; j++) {
+      const k = i * (RS + 1) + j, phi = (j / RS) * Math.PI * 2;
+      const d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c);
+      const tw = 1 + 0.16 * Math.sin(phi + u * 2 * Math.PI * 20);   // הפיתול
+      d.multiplyScalar(tw * (0.5 + 0.5 * taper)); d.y *= 0.5;
+      p.setXYZ(k, c.x + d.x, c.y + d.y, c.z + d.z);
+    }
+  }
+  g.computeVertexNormals(); return g;
+}
+// פס סירופ: עובר על פני הקלצונה, עובי משתנה
+function syrupGeo(seed, freq, phase, a0, a1) {
+  const r = rng(seed), pts = [], N = 160;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, a = lerp(a0, a1, s) * Math.PI;
+    const v = 0.14 + 0.76 * (0.5 + 0.5 * Math.sin(s * Math.PI * 2 * freq + phase + Math.sin(s * 9 + seed) * 0.6));
+    pts.push(surf(a, v, 0.022));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts), TS = 700, RS = 10;
+  const g = new THREE.TubeGeometry(curve, TS, 0.03, RS, false), p = g.attributes.position;
+  const w = Array.from({ length: 12 }, () => r());
+  for (let i = 0; i <= TS; i++) {
+    const u = i / TS, c = curve.getPointAt(u);
+    const th = 0.6 + 0.55 * (0.5 + 0.5 * Math.sin(u * 37 + w[0] * 6)) * (0.7 + 0.3 * Math.sin(u * 91 + w[1] * 6));
+    const end = Math.min(1, Math.min(u, 1 - u) * 30);
+    for (let j = 0; j <= RS; j++) {
+      const k = i * (RS + 1) + j, d = V(p.getX(k), p.getY(k), p.getZ(k)).sub(c).multiplyScalar(th * end);
+      d.y *= 0.6; p.setXYZ(k, c.x + d.x, c.y + d.y - 0.006, c.z + d.z);
+    }
+  }
+  g.computeVertexNormals(); return g;
+}
+// קו סירופ ישר באלכסון על פני הקלצונה (a = c0 + k·v), מהקפל עד השוליים
+function lineGeo(seed, c0, k) {
+  const r = rng(seed), pts = [];
+  for (let i = 0; i <= 60; i++) {
+    const v = lerp(0.04, 1.0, i / 60), a = c0 + k * (v - 0.5);
+    if (a < 0.06 || a > 0.94) continue;
+    pts.push(surf(a * Math.PI, Math.min(0.985, v), v > 0.97 ? 0.06 : 0.022));
+  }
+  if (pts.length < 8) return null;
+  const curve = new THREE.CatmullRomCurve3(pts), TS = 240, RS = 10;
+  const g = new THREE.TubeGeometry(curve, TS, 0.026, RS, false), p = g.attributes.position;
+  const w = [r() * 6, r() * 6];
+  for (let i = 0; i <= TS; i++) {
+    const u = i / TS, c = curve.getPointAt(u);
+    const th = 0.75 + 0.35 * Math.sin(u * 23 + w[0]) * Math.sin(u * 51 + w[1]) + (u > 0.93 ? (u - 0.93) * 9 : 0);   // עבה יותר בקצה — טיפה
+    const end = Math.min(1, u * 25);
+    for (let j = 0; j <= RS; j++) {
+      const q = i * (RS + 1) + j, d = V(p.getX(q), p.getY(q), p.getZ(q)).sub(c).multiplyScalar(th * end);
+      d.y *= 0.65; p.setXYZ(q, c.x + d.x, c.y + d.y - 0.005, c.z + d.z);
+    }
+  }
+  g.computeVertexNormals(); return g;
+}
+export function makeCalzone() {
+  R = rng(5);
+  const M = mats(), g = new THREE.Group();
+  const mesh = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; return o; };
+  const geo = calzoneGeo();
+  g.add(mesh(geo, M.dough), mesh(ropeGeo(), M.rim));
+  const sug = new THREE.Mesh(geo, M.sugar); g.add(sug);
+  // גרגרי סוכר על השוליים ועל הצלחת לידה
+  const N = 5000, sp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const a = rnd(0.08, 0.92) * Math.PI, v = Math.pow(R(), 0.8) * 0.98, p = surf(a, v, 0.006);
+    sp.set([p.x + rnd(-0.01, 0.01), p.y, p.z + rnd(-0.01, 0.01)], i * 3);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  g.add(new THREE.Points(sg, M.dot));
+  // סירופ: שלושה פסים שמצטלבים
+  for (let k = 0; k < 7; k++) for (const dir of [1, -1]) {
+    const c0 = 0.14 + k * 0.12 - (dir > 0 ? 0.1 : -0.1), geo = lineGeo(k * 7 + (dir > 0 ? 1 : 50), c0, dir * 0.3);
+    if (geo) g.add(mesh(geo, M.choc));
+  }
+  // טיפות שוקולד שנזלו לצלחת
+  for (const a of [0.3, 0.62]) {
+    const p = surf(a * Math.PI, 1.0), d = mesh(new THREE.SphereGeometry(0.09, 18, 10), M.choc);
+    d.scale.set(1.3, 0.12, 0.9); d.position.set(p.x * 1.1, 0.006, p.z + 0.08); g.add(d);
+  }
+  return g;
+}
 export function makePlate() {
   const g = new THREE.Group();
   const pts = [[0, 0], [1.2, 0], [1.28, 0.02], [1.6, 0.12], [1.66, 0.13], [1.68, 0.115], [1.6, 0.095], [1.26, 0.035], [0, 0.035]].map(([x, y]) => new THREE.Vector2(x, y));
-  const plate = new THREE.Mesh(new THREE.LatheGeometry(pts, 128), new THREE.MeshPhysicalMaterial({ color: 0xe9e5df, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  const plate = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshPhysicalMaterial({ color: 0xeeebe6, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3 }));
   plate.castShadow = plate.receiveShadow = true;
-  const dust = new THREE.Mesh(new THREE.CircleGeometry(1.25, 64), new THREE.MeshStandardMaterial({ map: tex(plateSugarCanvas()), transparent: true, depthWrite: false, roughness: 1 }));
+  const dust = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshStandardMaterial({ map: tex(plateSugarCanvas()), transparent: true, depthWrite: false, roughness: 1 }));
   dust.rotation.x = -Math.PI / 2; dust.position.y = 0.037;
   g.add(plate, dust);
   return g;
 }
 
 function lights(scene) {
-  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x1a0f08, 0.45));
-  const key = new THREE.DirectionalLight(0xfff0dc, 2.1);
-  key.position.set(-2.8, 5, 1.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  scene.add(new THREE.HemisphereLight(0xfff1de, 0x1a0f08, 0.55));
+  const key = new THREE.DirectionalLight(0xffe8cc, 2.6);
+  key.position.set(-2.6, 5.5, 2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 });
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffd8b0, 0.9); rim.position.set(3, 2.2, -3.5); scene.add(rim);
-}
-
-function setup(renderer) {
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
-  const scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  lights(scene);
-  return scene;
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4; scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffd2a0, 1.4); rim.position.set(3, 2.2, -3.5); scene.add(rim);   // ברק על השוקולד
 }
 
 /* ---------- החלון: צלחת על השולחן, מסתובבת לאט ---------- */
 export function createDessertSketch(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const scene = setup(renderer);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0806); scene.fog = new THREE.Fog(0x0b0806, 7, 14);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  lights(scene);
   const table = new THREE.Mesh(new THREE.PlaneGeometry(20, 20),
     std({ map: tex(burntWoodCanvas(), { repeat: [2.4, 2.4] }), roughness: 0.85, bumpMap: tex(noiseCanvas(256, 22, 60, 200), { repeat: [6, 6], srgb: false }), bumpScale: 0.6 }));
   table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
   const turn = new THREE.Group(); scene.add(turn);
   turn.add(makePlate());
-  makeCalzone().then((cz) => { cz.position.y = 0.036; turn.add(cz); });
+  const cz = makeCalzone(); cz.position.y = 0.036; cz.scale.setScalar(1.32); turn.add(cz);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const k = w / h < 1 ? 1 + (1 - w / h) * 1.2 : 1;
-    camera.position.set(0, 4.3 * k, 4.3 * k); camera.lookAt(0, 0, 0.05);
+    camera.position.set(0, 4.1 * k, 4.6 * k); camera.lookAt(0, 0, 0.05);
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
   let last = performance.now();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    turn.rotation.y += dt * 0.3;
+    turn.rotation.y += dt * 0.32;
     renderer.render(scene, camera);
   };
   renderer.setAnimationLoop(loop);
@@ -166,19 +240,22 @@ export function createDessertSketch(canvas) {
   };
 }
 
-/* ---------- תמונה עם רקע שקוף (לבאנר, לסל ולחלון התזכורת) ---------- */
-export async function renderCalzone(px = 480, { plate = true, angle = 0.5, top = false } = {}) {
+/* ---------- תמונה עם רקע שקוף (לבאנר, לסל ולחלון) ---------- */
+export function renderCalzone(px = 480, { plate = true, angle = 0.5 } = {}) {
   const canvas = cnv(px, px);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(px, px, false);
-  const scene = setup(renderer);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  lights(scene);
   const g = new THREE.Group(); g.rotation.y = angle; scene.add(g);
   if (plate) g.add(makePlate());
-  const cz = await makeCalzone(); cz.position.y = 0.036; g.add(cz);
+  const cz = makeCalzone(); cz.position.y = 0.036; cz.scale.setScalar(1.32); g.add(cz);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
-  const d = plate ? 1.9 : 1.15;
-  if (top) camera.position.set(0, 3.95 * d, 0.9 * d); else camera.position.set(0, 2.75 * d, 2.75 * d);
-  camera.lookAt(0, 0.05, 0);
+  const d = plate ? 1.9 : 1.5;
+  camera.position.set(0, 2.75 * d, 2.75 * d); camera.lookAt(0, 0.05, 0);
   renderer.render(scene, camera);
   const url = canvas.toDataURL('image/webp', 0.9);
   renderer.dispose();
