@@ -42,8 +42,8 @@ window.PIZZA_CONFIG = {
     { id: "pesto", name: "שמנת פסטו",   desc: "רוטב שמנת ופסטו בזיליקום",    price: 25 }
   ],
 
-  // קינוחים. live:false = מוצגים רק בקישור עם ?dessert
-  dessertsLive: false,
+  // קינוחים. live:true = מוצגים לכולם (false = רק בקישור עם ?dessert)
+  dessertsLive: true,
   desserts: [
     { id: "calzone", name: "קלצונה שוקולד", desc: "במילוי שוקולד, עם סירופ שוקולד ואבקת סוכר מלמעלה", price: 15 }
   ],
