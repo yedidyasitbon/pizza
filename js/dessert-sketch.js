@@ -5,7 +5,7 @@
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sceneKit } from './scene.js?v=71';
+import { sceneKit } from './scene.js?v=72';
 
 const { tex, std, cnv, spot, speckle, burntWoodCanvas, noiseCanvas } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

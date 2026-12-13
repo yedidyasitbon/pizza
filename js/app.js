@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=71';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=72';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=71');
+  const { createPizzaScene } = await import('./scene.js?v=72');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
   if (/[?&]shots\b/.test(location.search)) { window.__scene = scene; window.__startBuild = (id) => startBuild(id); }   // כלי פנימי לצילום תמונות
@@ -293,7 +293,7 @@ const PASTA_IMG = {};
 let pastaKit = null, pastaMod = null;
 function pastaReal() {
   if (pastaKit || !cart.some(isPasta)) return;
-  pastaKit = import('./pasta-sketch.js?v=71').then((m) => {
+  pastaKit = import('./pasta-sketch.js?v=72').then((m) => {
     pastaMod = m;
     for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
     renderCart();
@@ -456,7 +456,7 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=71').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=72').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
@@ -496,19 +496,17 @@ if (NEWS_BR) {
   const b = SIDES[0];
   try { newsSeen = sessionStorage.getItem('pizza.newsBread') === '1'; } catch {}
   news.setAttribute('aria-label', `חדש: ${b.name} ופיצות מיוחדות`);
-  $('.news-img').classList.add('news-with-bread');
-  $('.news-img').insertAdjacentHTML('beforeend', `<img class="news-bread" src="images/sides/${b.id}.webp" alt="${esc(b.name)}">`);
   $('.news-body .eyebrow').textContent = 'חדש באתר';
   $('.news-body .display').textContent = `${b.name} ופיצות מיוחדות`;
   $('.news-txt').textContent = `${b.name} חם מהטאבון, ושלוש פיצות שהרכבנו בשבילכם`;
-  $('#newsList').insertAdjacentHTML('afterbegin', `<li class="news-br"><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>${P ? `<span>${money(b.price)}</span>` : ''}</li>`);
+  $('#newsList').insertAdjacentHTML('afterbegin', `<li class="news-br"><img class="news-br-img" src="images/sides/${b.id}-top.webp" alt=""><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>${P ? `<span>${money(b.price)}</span>` : ''}</li>`);
 }
 const NEWS_KEY = NEWS_BR ? 'pizza.newsBread' : NEWS_SP ? 'pizza.newsSpecials' : 'pizza.newsPasta';
 function showNews() {
   if (newsSeen || !PASTAS.length || !cfg.ordersOpen || document.querySelector('dialog[open]')) return;
   newsSeen = true; news.showModal();
 }
-setTimeout(() => import('./pasta-sketch.js?v=71').then((m) => {
+setTimeout(() => import('./pasta-sketch.js?v=72').then((m) => {
   $('#pastaIco').src = m.renderPlate(240);
   if (!newsSeen && !NEWS_SP) { const im = $('#newsImg'); im.src = m.renderPlate(520); im.hidden = false; }
   showNews();
@@ -549,7 +547,7 @@ async function openDessert() {
   $('#ddsDesc').innerHTML = `${esc(x.desc)}${P ? ` · <b>${money(x.price)}</b>` : ''}`;
   dQ = 1; $('#ddsQ').textContent = dQ; dView(false);
   if (!dd.open) dd.showModal();
-  if (!dSkP) dSkP = import('./dessert-sketch.js?v=71').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
+  if (!dSkP) dSkP = import('./dessert-sketch.js?v=72').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
   await dSkP;
   dSk?.resume();
 }
