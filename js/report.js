@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=68';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=70';
 const FREE_PAY = 'ללא תשלום';                     // לעצמי / מתנה — לא נספר בסה״כ
 const PAYS = ['מזומן', 'ביט', 'פייבוקס', FREE_PAY];
 
@@ -43,6 +43,7 @@ function render(date) {
   const pizzas = orders.reduce((s, o) => s + Number(o.pizzaCount), 0);
   const pastas = orders.reduce((s, o) => s + pastaN(o), 0);
   const desserts = orders.reduce((s, o) => s + dessertN(o), 0);
+  const breads = orders.reduce((s, o) => s + sideN(o), 0);
   const money = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
   const byPay = {}, freeN = orders.filter((o) => o.payment === FREE_PAY).length;
   orders.forEach((o) => { if (o.payment !== FREE_PAY) byPay[o.payment] = (byPay[o.payment] || 0) + (Number(o.total) || 0); });
@@ -60,6 +61,7 @@ function render(date) {
     <div class="tile"><b>${orders.length}</b><span>הזמנות</span></div>
     <div class="tile"><b>${pizzas}</b><span>פיצות</span></div>
     ${pastas ? `<div class="tile"><b>${pastas}</b><span>פסטות</span></div>` : ''}
+    ${breads ? `<div class="tile"><b>${breads}</b><span>לחם שום</span></div>` : ''}
     ${desserts ? `<div class="tile"><b>${desserts}</b><span>קינוחים</span></div>` : ''}
     <div class="tile"><b>${money ? money + ' ₪' : '—'}</b><span>הכנסות</span></div>
     ${expTiles(date, money)}
@@ -163,7 +165,12 @@ const pastaOf = (it) => it.type === 'pasta' ? (PASTAS.find((p) => pastaName(p) =
 const DESSERTS = cfg.desserts || [];
 const DS_ON = cfg.dessertsLive || /[?&]dessert\b/.test(location.search);
 const dsOf = (it) => DESSERTS.find((x) => x.name === it.base) || { price: Number(it.price) || 0 };
-const isSide = (it) => it.type === 'pasta' || it.type === 'dessert';
+// לחם שום (תוספת בצד): נשמר עם type = 'side' והשם ב-base
+const SIDES = cfg.sides || [];
+const SD_ON = cfg.sidesLive || /[?&]sides\b/.test(location.search);
+const sdOf = (it) => SIDES.find((x) => x.name === it.base) || { price: Number(it.price) || 0 };
+function sideN(o) { return (o.items || []).reduce((s, it) => s + (it.type === 'side' ? Number(it.qty) || 0 : 0), 0); }
+const isSide = (it) => it.type === 'pasta' || it.type === 'dessert' || it.type === 'side';
 function dessertN(o) { return (o.items || []).reduce((s, it) => s + (it.type === 'dessert' ? Number(it.qty) || 0 : 0), 0); }
 function pastaN(o) { return (o.items || []).reduce((s, it) => s + (it.type === 'pasta' ? Number(it.qty) || 0 : 0), 0); }
 // פיצות מיוחדות: נשמרות עם base = שם הפיצה ורשימת הרכיבים, במחיר קבוע
@@ -171,7 +178,7 @@ const SPECIALS = cfg.specials || [];
 const SP_ON = cfg.specialsLive || /[?&]specials\b/.test(location.search);
 const spOf = (it) => SPECIALS.find((x) => x.name === it.base);
 const spTops = (sp) => sp.toppings.map((id) => cfg.toppings.find((t) => t.id === id)?.name || cfg.specialToppingNames?.[id] || id);
-const itemPrice = (it) => it.type === 'dessert' ? dsOf(it).price : it.type === 'pasta' ? pastaOf(it).price : spOf(it) ? spOf(it).price : it.type === 'special' ? Number(it.price) || 0 : basePrice(it.base) + it.toppings.slice(FREE).reduce((s, n) => s + topPriceN(n), 0);
+const itemPrice = (it) => it.type === 'side' ? sdOf(it).price : it.type === 'dessert' ? dsOf(it).price : it.type === 'pasta' ? pastaOf(it).price : spOf(it) ? spOf(it).price : it.type === 'special' ? Number(it.price) || 0 : basePrice(it.base) + it.toppings.slice(FREE).reduce((s, n) => s + topPriceN(n), 0);
 let editing = null;
 
 /* ---------- שינוי מהיר של התשלום מהכרטיס ---------- */
@@ -224,7 +231,7 @@ function drawEdit() {
     <div class="two"><label>טלפון<input name="phone" dir="ltr" value="${esc(keep.phone)}"></label><label>שעת הכנה<select name="slot">${opt(slots, keep.slot)}</select></label></div>
     <label>תשלום<select name="payment">${opt(pays, keep.payment)}</select></label>
     ${items.map((it, i) => isSide(it) ? `<div class="it" data-i="${i}">
-      <div class="it-h"><b class="it-n">${it.type === 'dessert' ? 'קינוח' : 'פסטה'}</b><select data-f="base">${opt([...new Set([...(it.type === 'dessert' ? DESSERTS.map((x) => x.name) : PASTAS.map(pastaName)), it.base])], it.base)}</select>
+      <div class="it-h"><b class="it-n">${it.type === 'dessert' ? 'קינוח' : it.type === 'side' ? 'בצד' : 'פסטה'}</b><select data-f="base">${opt([...new Set([...(it.type === 'dessert' ? DESSERTS.map((x) => x.name) : it.type === 'side' ? SIDES.map((x) => x.name) : PASTAS.map(pastaName)), it.base])], it.base)}</select>
         <input type="number" min="1" max="20" data-f="qty" value="${it.qty}" aria-label="כמות">
         ${items.length > 1 ? '<button type="button" class="x" data-f="rm">הסרה</button>' : ''}</div>
     </div>` : `<div class="it" data-i="${i}">
@@ -233,7 +240,7 @@ function drawEdit() {
         ${items.length > 1 ? '<button type="button" class="x" data-f="rm">הסרה</button>' : ''}</div>
       ${it.type === 'special' ? `<div class="tops sp-tops">${esc(it.toppings.join(' · '))}</div>` : `<div class="tops">${cfg.toppings.map((t) => `<label><input type="checkbox" data-f="top" value="${esc(t.name)}" ${it.toppings.includes(t.name) ? 'checked' : ''}>${esc(t.name)}</label>`).join('')}</div>`}
     </div>`).join('')}
-    <button type="button" class="add" data-f="add">+ עוד מגש</button>${PASTAS.length ? ' <button type="button" class="add" data-f="addPasta">+ פסטה</button>' : ''}${DESSERTS.length && DS_ON ? ' <button type="button" class="add" data-f="addDessert">+ קינוח</button>' : ''}
+    <button type="button" class="add" data-f="add">+ עוד מגש</button>${PASTAS.length ? ' <button type="button" class="add" data-f="addPasta">+ פסטה</button>' : ''}${SIDES.length && SD_ON ? ` <button type="button" class="add" data-f="addSide">+ ${esc(SIDES[0].name)}</button>` : ''}${DESSERTS.length && DS_ON ? ' <button type="button" class="add" data-f="addDessert">+ קינוח</button>' : ''}
     <label>הערות<textarea name="notes" rows="2">${esc(keep.notes)}</textarea></label>
     <div class="ef-err" id="efErr"></div>
     <div class="ef-foot"><span class="sum" id="efSum"></span>
@@ -249,7 +256,8 @@ function sumEdit() {
   const n = editing.items.reduce((s, it) => s + (isSide(it) ? 0 : it.qty), 0);
   const np = editing.items.reduce((s, it) => s + (it.type === 'pasta' ? it.qty : 0), 0);
   const nd = editing.items.reduce((s, it) => s + (it.type === 'dessert' ? it.qty : 0), 0);
-  $('#efSum').textContent = `${n} מגשים${np ? ` · ${np} פסטות` : ''}${nd ? ` · ${nd} קינוחים` : ''} · ${t} ₪`;
+  const nb = editing.items.reduce((s, it) => s + (it.type === 'side' ? it.qty : 0), 0);
+  $('#efSum').textContent = `${n} מגשים${np ? ` · ${np} פסטות` : ''}${nb ? ` · ${nb} לחם שום` : ''}${nd ? ` · ${nd} קינוחים` : ''} · ${t} ₪`;
 }
 $('#editForm').addEventListener('change', (e) => { if (e.target.name === 'payment') sumEdit(); });
 $('#editForm').addEventListener('input', (e) => {
@@ -270,6 +278,7 @@ $('#editForm').addEventListener('click', async (e) => {
   const f = e.target.dataset?.f; if (!f) return;
   if (f === 'add') { editing.items.push({ base: cfg.bases[0].name, toppings: [], qty: 1 }); drawEdit(); }
   if (f === 'addDessert') { editing.items.push({ type: 'dessert', base: DESSERTS[0].name, toppings: [], qty: 1 }); drawEdit(); }
+  if (f === 'addSide') { editing.items.push({ type: 'side', base: SIDES[0].name, toppings: [], qty: 1 }); drawEdit(); }
   if (f === 'addPasta') { editing.items.push({ type: 'pasta', base: pastaName(PASTAS[0]), toppings: [], qty: 1 }); drawEdit(); }
   if (f === 'rm') { editing.items.splice(Number(e.target.closest('.it').dataset.i), 1); drawEdit(); }
   if (f === 'cancel') $('#editDlg').close();

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&family=Suez+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=68">
+  <link rel="stylesheet" href="css/style.css?v=70">
   <script type="importmap">
   { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -82,6 +82,10 @@
             <img class="dessert-ico" src="images/desserts/calzone-top.webp" alt="" width="72" height="72">
             הוספת קינוח
           </button>
+          <button class="btn btn-fire btn-dessert btn-bread" id="breadBtn" type="button" hidden>
+            <img class="dessert-ico bread-ico" src="images/sides/garlicBread-top.webp" alt="" width="72" height="72">
+            לחם שום
+          </button>
         </div>
       </div>
 
@@ -152,6 +156,7 @@
           <ul class="cart" id="cart"></ul>
           <p class="cart-empty" id="cartEmpty">עוד לא נאפה מגש. <a href="#studio">מכינים אחד למעלה</a></p>
           <button type="button" class="add-pasta" id="addPastaLink">+ הוספת פסטה</button>
+          <button type="button" class="add-pasta" id="addBreadLink" hidden>+ לחם שום</button>
           <button type="button" class="add-pasta" id="addDessertLink" hidden>+ הוספת קינוח</button>
           <div class="cart-total" id="cartTotal" hidden></div>
         </div>
@@ -270,6 +275,31 @@
   </div>
 </dialog>
 
+<dialog class="pasta-dialog" id="breadDlg" aria-label="לחם שום">
+  <button type="button" class="pd-x" id="brClose" aria-label="סגירה">×</button>
+  <div class="pd-stage br-stage"><img id="brImg" src="images/sides/garlicBread.webp" alt="לחם שום"></div>
+  <div class="pd-body">
+    <div class="br-pick">
+      <p class="eyebrow">חם מהטאבון</p>
+      <h2 class="display sm" id="brName"></h2>
+      <p class="pd-what" id="brDesc"></p>
+      <div class="pd-foot">
+        <div class="qty pd-qty"><button type="button" id="brPlus" aria-label="עוד אחד">+</button><span id="brQ">1</span><button type="button" id="brMinus" aria-label="אחד פחות">−</button></div>
+        <button type="button" class="btn btn-fire" id="brAdd">הוספה לסל</button>
+      </div>
+    </div>
+    <div class="br-done" hidden>
+      <p class="eyebrow">ריח של שום</p>
+      <h2 class="display sm">כבר בסל ✓</h2>
+      <p class="pd-what" id="brWhat"></p>
+      <div class="done-actions">
+        <a class="btn btn-fire" href="#order" id="brGo">להשלמת ההזמנה</a>
+        <button type="button" class="btn btn-line" id="brMore">עוד אחד</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="news-dialog" id="dessertAsk" aria-label="להוסיף קינוח?">
   <button type="button" class="pd-x" id="askX" aria-label="סגירה">×</button>
   <div class="news-img ask-img"><img src="images/desserts/calzone.webp" alt="קלצונה שוקולד"></div>
@@ -296,7 +326,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=68"></script>
-<script type="module" src="js/app.js?v=68"></script>
+<script src="js/config.js?v=70"></script>
+<script type="module" src="js/app.js?v=70"></script>
 </body>
 </html>

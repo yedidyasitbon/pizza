@@ -48,6 +48,12 @@ window.PIZZA_CONFIG = {
     { id: "calzone", name: "קלצונה שוקולד", desc: "במילוי שוקולד, עם סירופ שוקולד ואבקת סוכר מלמעלה", price: 15 }
   ],
 
+  // תוספות בצד, בלי תוספות לבחירה. live:false = מוצגות רק בקישור עם ?sides
+  sidesLive: true,
+  sides: [
+    { id: "garlicBread", name: "לחם שום", desc: "לחם טאבון חם עם שמן זית ושום קלוי", price: 12 }
+  ],
+
   // פיצות מיוחדות — מוכנות לבחירה, מחיר קבוע. live:false = מוצגות רק בקישור עם ?specials
   specialsLive: true, 
   specials: [

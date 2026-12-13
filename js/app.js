@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=68';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=70';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=68');
+  const { createPizzaScene } = await import('./scene.js?v=70');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
   if (/[?&]shots\b/.test(location.search)) { window.__scene = scene; window.__startBuild = (id) => startBuild(id); }   // כלי פנימי לצילום תמונות
@@ -65,13 +65,18 @@ const DESSERTS = (cfg.dessertsLive || /[?&]dessert\b/.test(location.search)) ? (
 const dsById = (id) => (cfg.desserts || []).find((x) => x.id === id) || (cfg.desserts || [])[0];
 const isDessert = (c) => c.type === 'dessert';
 const dessertImg = (id) => `images/desserts/${id}-top.webp`;
+/* לחם שום (תוספת בצד, בלי תוספות): מוצג כשהוא פעיל בהגדרות, או בקישור עם ?sides */
+const SIDES = (cfg.sidesLive || /[?&]sides\b/.test(location.search)) ? (cfg.sides || []) : [];
+const sdById = (id) => (cfg.sides || []).find((x) => x.id === id) || (cfg.sides || [])[0];
+const isBread = (c) => c.type === 'side';
+const sideImg = (id) => `images/sides/${id}-top.webp`;
 /* פיצות מיוחדות: מוצגות כשהן פעילות בהגדרות, או בקישור עם ?specials (לבדיקה) */
 const SPECIALS = (cfg.specialsLive || /[?&]specials\b/.test(location.search)) ? (cfg.specials || []) : [];
 const spById = (id) => SPECIALS.find((x) => x.id === id) || (cfg.specials || []).find((x) => x.id === id);
 const topName = (id) => topById(id)?.name || cfg.specialToppingNames?.[id] || id;
-const pizzaPrice = (p) => isDessert(p) ? dsById(p.id).price : isPasta(p) ? pastaById(p.sauce).price : p.special ? spById(p.special).price : baseById(p.base).price + p.toppings.slice(FREE).reduce((s, id) => s + topPrice(id), 0);
-const pizzaDesc = (p) => isDessert(p) ? dsById(p.id).desc : isPasta(p) ? pastaById(p.sauce).desc : p.special ? spById(p.special).desc : (p.toppings.length ? p.toppings.map((id) => topById(id).name).join(' · ') : 'בלי תוספות');
-const itemName = (c) => isDessert(c) ? dsById(c.id).name : isPasta(c) ? `פסטה ${pastaById(c.sauce).name}` : c.special ? spById(c.special).name : `מגש ${baseById(c.base).name}`;
+const pizzaPrice = (p) => isBread(p) ? sdById(p.id).price : isDessert(p) ? dsById(p.id).price : isPasta(p) ? pastaById(p.sauce).price : p.special ? spById(p.special).price : baseById(p.base).price + p.toppings.slice(FREE).reduce((s, id) => s + topPrice(id), 0);
+const pizzaDesc = (p) => isBread(p) ? sdById(p.id).desc : isDessert(p) ? dsById(p.id).desc : isPasta(p) ? pastaById(p.sauce).desc : p.special ? spById(p.special).desc : (p.toppings.length ? p.toppings.map((id) => topById(id).name).join(' · ') : 'בלי תוספות');
+const itemName = (c) => isBread(c) ? sdById(c.id).name : isDessert(c) ? dsById(c.id).name : isPasta(c) ? `פסטה ${pastaById(c.sauce).name}` : c.special ? spById(c.special).name : `מגש ${baseById(c.base).name}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ---------- בסיס ---------- */
@@ -288,7 +293,7 @@ const PASTA_IMG = {};
 let pastaKit = null, pastaMod = null;
 function pastaReal() {
   if (pastaKit || !cart.some(isPasta)) return;
-  pastaKit = import('./pasta-sketch.js?v=68').then((m) => {
+  pastaKit = import('./pasta-sketch.js?v=70').then((m) => {
     pastaMod = m;
     for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
     renderCart();
@@ -305,21 +310,22 @@ const pastaImg = (id) => PASTA_IMG[id] ||= `data:image/svg+xml,${encodeURICompon
 const count = () => cart.reduce((s, c) => s + (c.type ? 0 : c.qty), 0);
 const dessertCount = () => cart.reduce((s, c) => s + (isDessert(c) ? c.qty : 0), 0);
 const pastaCount = () => cart.reduce((s, c) => s + (isPasta(c) ? c.qty : 0), 0);
+const sideCount = () => cart.reduce((s, c) => s + (isBread(c) ? c.qty : 0), 0);
 function renderCart() {
   pastaReal();
   $('#cart').innerHTML = cart.map((c, i) => `
     <li data-i="${i}">
-      <img src="${isDessert(c) ? dessertImg(c.id) : isPasta(c) ? pastaImg(c.sauce) : c.img || PLACEHOLDER}" alt="">
+      <img src="${isBread(c) ? sideImg(c.id) : isDessert(c) ? dessertImg(c.id) : isPasta(c) ? pastaImg(c.sauce) : c.img || PLACEHOLDER}" alt="">
       <div><div class="c-name">${esc(itemName(c))}</div><div class="c-desc">${esc(pizzaDesc(c))}</div></div>
       <div class="c-side">
         <div class="qty"><button type="button" data-a="plus" aria-label="עוד אחד">+</button><span>${c.qty}</span><button type="button" data-a="minus" aria-label="אחד פחות">−</button></div>
         <button type="button" class="c-del" data-a="del">הסרה</button>
       </div>
     </li>`).join('');
-  const n = count(), np = pastaCount(), nd = dessertCount(), all = n + np + nd, total = cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0);
+  const n = count(), np = pastaCount(), nd = dessertCount(), nb = sideCount(), all = n + np + nd + nb, total = cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0);
   $('#cartEmpty').hidden = all > 0;
   $('#cartTotal').hidden = !all;
-  const parts = [n && `${n} ${n === 1 ? 'מגש' : 'מגשים'}`, np && `${np} ${np === 1 ? 'פסטה' : 'פסטות'}`, nd && `${nd} ${nd === 1 ? 'קינוח' : 'קינוחים'}`].filter(Boolean).join(' · ');
+  const parts = [n && `${n} ${n === 1 ? 'מגש' : 'מגשים'}`, np && `${np} ${np === 1 ? 'פסטה' : 'פסטות'}`, nb && (nb === 1 ? 'לחם שום' : `${nb} לחמי שום`), nd && `${nd} ${nd === 1 ? 'קינוח' : 'קינוחים'}`].filter(Boolean).join(' · ');
   $('#cartTotal').innerHTML = `<span>${parts}</span>${P ? `<b>${money(total)}</b>` : ''}`;
   $('#cartBadge').hidden = !all; $('#cartBadge').textContent = all;
   syncStack();
@@ -375,7 +381,7 @@ form.addEventListener('submit', async (e) => {
   const v = Object.fromEntries(new FormData(form).entries());
   const phone = (v.phone || '').replace(/\D/g, '');
   const problems = [];
-  if (cart.length && !count() && !pastaCount()) problems.push('קינוח מצטרף להזמנה עם פיצה או פסטה');
+  if (cart.length && !count() && !pastaCount()) problems.push('לחם שום וקינוח מצטרפים להזמנה עם פיצה או פסטה');
   if (!cart.length) problems.push(cur.toppings.length ? 'המגש עוד לא נכנס לטאבון — לחצו "לטאבון" למעלה' : 'עוד אין מגשים בהזמנה');
   if (!v.firstName?.trim()) { problems.push('חסר שם פרטי'); form.firstName.classList.add('bad'); }
   if (!v.lastName?.trim()) { problems.push('חסר שם משפחה'); form.lastName.classList.add('bad'); }
@@ -389,14 +395,15 @@ form.addEventListener('submit', async (e) => {
     saleDate: saleKey, slot: v.slot,
     firstName: v.firstName.trim(), lastName: v.lastName.trim(), phone,
     payment: v.payment, notes: (v.notes || '').trim(),
-    pizzaCount: count(), pastaCount: pastaCount(), dessertCount: dessertCount(), total: P ? cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0) : '',
+    pizzaCount: count(), pastaCount: pastaCount(), dessertCount: dessertCount(), sideCount: sideCount(), total: P ? cart.reduce((s, c) => s + c.qty * pizzaPrice(c), 0) : '',
     // פסטה נשמרת כפריט עם base = "פסטה <רוטב>" ובלי תוספות, כך שדף הניהול והגיליון מציגים אותה כמו מגש
-    items: cart.map((c) => isDessert(c) ? { type: 'dessert', base: itemName(c), toppings: [], qty: c.qty, price: pizzaPrice(c) }
+    items: cart.map((c) => isBread(c) ? { type: 'side', base: itemName(c), toppings: [], qty: c.qty, price: pizzaPrice(c) }
+      : isDessert(c) ? { type: 'dessert', base: itemName(c), toppings: [], qty: c.qty, price: pizzaPrice(c) }
       : isPasta(c)
       ? { type: 'pasta', base: itemName(c), toppings: [], qty: c.qty, price: pizzaPrice(c) }
       : c.special ? { type: 'special', base: spById(c.special).name, toppings: c.toppings.map(topName), qty: c.qty, price: pizzaPrice(c) }
       : { base: baseById(c.base).name, toppings: c.toppings.map((id) => topById(id).name), qty: c.qty, price: pizzaPrice(c) }),
-    itemsText: cart.map((c) => isPasta(c) || isDessert(c) || c.special ? `${c.qty}× ${itemName(c)}` : `${c.qty}× ${baseById(c.base).name}${c.toppings.length ? ': ' + c.toppings.map((id) => topById(id).name).join(', ') : ''}`).join('\n'),
+    itemsText: cart.map((c) => isPasta(c) || isDessert(c) || isBread(c) || c.special ? `${c.qty}× ${itemName(c)}` : `${c.qty}× ${baseById(c.base).name}${c.toppings.length ? ': ' + c.toppings.map((id) => topById(id).name).join(', ') : ''}`).join('\n'),
     createdAt: new Date().toISOString()
   };
   try {
@@ -449,7 +456,7 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=68').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=70').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
@@ -483,12 +490,26 @@ if (NEWS_SP) {
   $('#newsList').innerHTML = SPECIALS.map((x) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>${P ? `<span>${money(x.price)}</span>` : ''}</li>`).join('');
   $('#newsGo').textContent = 'לבחירת פיצה';
 }
-const NEWS_KEY = NEWS_SP ? 'pizza.newsSpecials' : 'pizza.newsPasta';
+// לחם שום חדש: מופיע גם בחלון הפתיחה (גם למי שכבר ראה את החלון של הפיצות המיוחדות)
+const NEWS_BR = NEWS_SP && SIDES.length > 0;
+if (NEWS_BR) {
+  const b = SIDES[0];
+  try { newsSeen = sessionStorage.getItem('pizza.newsBread') === '1'; } catch {}
+  news.setAttribute('aria-label', `חדש: ${b.name} ופיצות מיוחדות`);
+  $('.news-img').classList.add('news-with-bread');
+  $('.news-img').insertAdjacentHTML('beforeend', `<img class="news-bread" src="images/sides/${b.id}.webp" alt="${esc(b.name)}">`);
+  $('.news-body .eyebrow').textContent = 'חדש באתר';
+  $('.news-body .display').textContent = `${b.name} ופיצות מיוחדות`;
+  $('.news-txt').textContent = `${b.name} חם מהטאבון, ושלוש פיצות שהרכבנו בשבילכם`;
+  $('#newsList').insertAdjacentHTML('afterbegin', `<li class="news-br"><div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div><span>${P ? money(b.price) + ' ' : ''}<button type="button" class="news-add" id="newsBread">+ הוספה</button></span></li>`);
+  $('#newsBread').addEventListener('click', () => { closeNews(); openBread(); });
+}
+const NEWS_KEY = NEWS_BR ? 'pizza.newsBread' : NEWS_SP ? 'pizza.newsSpecials' : 'pizza.newsPasta';
 function showNews() {
   if (newsSeen || !PASTAS.length || !cfg.ordersOpen || document.querySelector('dialog[open]')) return;
   newsSeen = true; news.showModal();
 }
-setTimeout(() => import('./pasta-sketch.js?v=68').then((m) => {
+setTimeout(() => import('./pasta-sketch.js?v=70').then((m) => {
   $('#pastaIco').src = m.renderPlate(240);
   if (!newsSeen && !NEWS_SP) { const im = $('#newsImg'); im.src = m.renderPlate(520); im.hidden = false; }
   showNews();
@@ -529,7 +550,7 @@ async function openDessert() {
   $('#ddsDesc').innerHTML = `${esc(x.desc)}${P ? ` · <b>${money(x.price)}</b>` : ''}`;
   dQ = 1; $('#ddsQ').textContent = dQ; dView(false);
   if (!dd.open) dd.showModal();
-  if (!dSkP) dSkP = import('./dessert-sketch.js?v=68').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
+  if (!dSkP) dSkP = import('./dessert-sketch.js?v=70').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
   await dSkP;
   dSk?.resume();
 }
@@ -552,6 +573,39 @@ $('#ddsAdd').addEventListener('click', () => {
 });
 $('#ddsMore').addEventListener('click', () => { dQ = 1; $('#ddsQ').textContent = dQ; dView(false); });
 $('#ddsGo').addEventListener('click', () => dd.close());
+
+/* ---------- לחם שום: חלון עם התמונה, כמות והוספה לסל ---------- */
+const bd = $('#breadDlg');
+let bQ = 1;
+const bPick = () => SIDES[0];
+function bView(done) { $('.br-pick').hidden = done; $('.br-done').hidden = !done; }
+function openBread() {
+  if (!SIDES.length) return;
+  if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
+  const x = bPick();
+  $('#brName').textContent = x.name;
+  $('#brDesc').innerHTML = `${esc(x.desc)}${P ? ` · <b>${money(x.price)}</b>` : ''}`;
+  bQ = 1; $('#brQ').textContent = bQ; bView(false);
+  if (!bd.open) bd.showModal();
+}
+if (SIDES.length) {
+  $('#breadBtn').hidden = false; $('#addBreadLink').hidden = false;
+  $('#breadBtn').addEventListener('click', openBread);
+  $('#addBreadLink').addEventListener('click', openBread);
+}
+$('#brClose').addEventListener('click', () => bd.close());
+bd.addEventListener('click', (e) => { if (e.target === bd) bd.close(); });
+$('#brPlus').addEventListener('click', () => { bQ = Math.min(20, bQ + 1); $('#brQ').textContent = bQ; });
+$('#brMinus').addEventListener('click', () => { bQ = Math.max(1, bQ - 1); $('#brQ').textContent = bQ; });
+$('#brAdd').addEventListener('click', () => {
+  const x = bPick(), item = cart.find((c) => isBread(c) && c.id === x.id);
+  if (item) item.qty += bQ; else cart.push({ type: 'side', id: x.id, qty: bQ, uid: Date.now() });
+  saveCart(); renderCart(); toast('נוסף לסל');
+  $('#brWhat').textContent = `${bQ > 1 ? bQ + ' × ' : ''}${x.name}${P ? ' · ' + money(bQ * x.price) : ''}`;
+  bView(true);
+});
+$('#brMore').addEventListener('click', () => { bQ = 1; $('#brQ').textContent = bQ; bView(false); });
+$('#brGo').addEventListener('click', () => bd.close());
 
 /* ---------- "משהו מתוק?" — פעם אחת בביקור, כשמגיעים להשלמת ההזמנה בלי קינוח ---------- */
 const ask = $('#dessertAsk');
