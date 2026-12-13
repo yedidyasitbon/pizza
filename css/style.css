@@ -338,9 +338,7 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .br-stage img { animation: none; transform: rotate(-3deg); } }
 /* חלון הפתיחה: לחם השום לפני שלוש הפיצות */
 .news-with-bread { position: relative; }
-.news-with-bread .news-trio { transform: translateY(-14%); opacity: .9; }
-.news-img img.news-bread { position: absolute; width: 74%; bottom: 4%; left: 13%; transform: rotate(-4deg); filter: drop-shadow(0 16px 18px rgba(0,0,0,.7)); }
-.news-add { all: unset; cursor: pointer; margin-inline-start: 8px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ember-2); color: var(--ember-2); font-size: 13px; font-weight: 700; }
-.news-add:hover { background: var(--ember-2); color: #1a0f08; }
+.news-with-bread .news-trio { transform: translateY(-8%); }
+.news-img img.news-bread { position: absolute; width: 44%; bottom: 7%; left: 28%; transform: rotate(-4deg); filter: drop-shadow(0 12px 14px rgba(0,0,0,.7)); }
 .ask-img img { width: 70%; height: auto; filter: drop-shadow(0 18px 22px rgba(0,0,0,.6)); }
 #ddsDesc { margin: 0 0 14px; }
