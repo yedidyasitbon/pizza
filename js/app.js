@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=73';
+import { cfg, nextSaleDate, closeDate, ymd, heDate, heDay, money, fmtPhone, fetchSlotCounts, sendOrder, fetchStatus, applyStatus } from './common.js?v=74';
 
 const $ = (s, el = document) => el.querySelector(s);
 const panel = $('#panel');
@@ -40,7 +40,7 @@ const statusP = fetchStatus().then((st) => {
 /* ---------- הסצנה ---------- */
 let scene = null;
 try {
-  const { createPizzaScene } = await import('./scene.js?v=73');
+  const { createPizzaScene } = await import('./scene.js?v=74');
   scene = createPizzaScene($('#pizzaCanvas'), { fadeEl: $('#fade'), onCut: () => { if (!busy) $('#caption').classList.remove('show'); } });
   setTimeout(() => { if (!busy) caption('גררו את הגלגלת כדי לחתוך', 7000); }, 1200);
   if (/[?&]shots\b/.test(location.search)) { window.__scene = scene; window.__startBuild = (id) => startBuild(id); }   // כלי פנימי לצילום תמונות
@@ -182,7 +182,7 @@ function pickCustom(quiet) {
 if (SPECIALS.length) {
   $('#specialsIntro').hidden = false; $('#spBuild').hidden = false;
   $('#spCards').innerHTML = SPECIALS.map((x) => `
-    <button type="button" class="sp-card" data-id="${x.id}"><img class="sp-img" src="images/specials/${x.id}.webp" alt="" loading="lazy" onerror="this.remove()"><b>${esc(x.name)}</b><span class="sp-price">${P ? money(x.price) : ''}</span><span class="sp-desc">${esc(x.desc)}</span></button>`).join('');
+    <button type="button" class="sp-card" data-id="${x.id}"><img class="sp-img" src="images/specials/${x.id}.webp?v=74" alt="" loading="lazy" onerror="this.remove()"><b>${esc(x.name)}</b><span class="sp-price">${P ? money(x.price) : ''}</span><span class="sp-desc">${esc(x.desc)}</span></button>`).join('');
   $('#spCards').addEventListener('click', (e) => { const b = e.target.closest('.sp-card'); if (b && !busy) startBuild(b.dataset.id); });
   $('#spOpts').innerHTML = [{ id: '', name: 'הרכבה אישית', desc: 'בסיס ותוספות לבחירה', price: cfg.bases[0].price }, ...SPECIALS].map((x) => `
     <button type="button" class="opt" role="radio" data-id="${x.id}" aria-checked="${!x.id}">
@@ -293,7 +293,7 @@ const PASTA_IMG = {};
 let pastaKit = null, pastaMod = null;
 function pastaReal() {
   if (pastaKit || !cart.some(isPasta)) return;
-  pastaKit = import('./pasta-sketch.js?v=73').then((m) => {
+  pastaKit = import('./pasta-sketch.js?v=74').then((m) => {
     pastaMod = m;
     for (const p of PASTAS) PASTA_IMG[p.id] = m.renderPlate(120, [p.id]);
     renderCart();
@@ -456,7 +456,7 @@ async function openPasta() {
   if (!cfg.ordersOpen) return toast('ההזמנות סגורות כרגע');
   pQ = 1; $('#pdQ').textContent = pQ; pastaView(false);
   pd.showModal();
-  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=73').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
+  if (!pastaSkP) pastaSkP = import('./pasta-sketch.js?v=74').then((m) => { pastaSk = m.createPastaSketch($('#pastaCanvas')); }).catch((e) => { console.error(e); $('.pd-stage').hidden = true; });
   await pastaSkP;
   pastaSk?.resume(); pastaSk?.setName(form.lastName.value);
   playPasta();
@@ -484,7 +484,7 @@ const NEWS_SP = SPECIALS.length > 0;
 if (NEWS_SP) {
   try { newsSeen = sessionStorage.getItem('pizza.newsSpecials') === '1'; } catch {}
   news.setAttribute('aria-label', 'חדש: פיצות מיוחדות');
-  $('.news-img').innerHTML = `<div class="news-trio">${SPECIALS.map((x) => `<img src="images/specials/${x.id}.webp" alt="${esc(x.name)}">`).join('')}</div>`;
+  $('.news-img').innerHTML = `<div class="news-trio">${SPECIALS.map((x) => `<img src="images/specials/${x.id}.webp?v=74" alt="${esc(x.name)}">`).join('')}</div>`;
   $('.news-body .display').textContent = 'פיצות מיוחדות';
   $('.news-txt').textContent = 'שלוש פיצות שהרכבנו בשבילכם, מוכנות לבחירה';
   $('#newsList').innerHTML = SPECIALS.map((x) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>${P ? `<span>${money(x.price)}</span>` : ''}</li>`).join('');
@@ -508,7 +508,7 @@ function showNews() {
   if (newsSeen || !PASTAS.length || !cfg.ordersOpen || document.querySelector('dialog[open]')) return;
   newsSeen = true; news.showModal();
 }
-setTimeout(() => import('./pasta-sketch.js?v=73').then((m) => {
+setTimeout(() => import('./pasta-sketch.js?v=74').then((m) => {
   $('#pastaIco').src = m.renderPlate(240);
   if (!newsSeen && !NEWS_SP) { const im = $('#newsImg'); im.src = m.renderPlate(520); im.hidden = false; }
   showNews();
@@ -549,7 +549,7 @@ async function openDessert() {
   $('#ddsDesc').innerHTML = `${esc(x.desc)}${P ? ` · <b>${money(x.price)}</b>` : ''}`;
   dQ = 1; $('#ddsQ').textContent = dQ; dView(false);
   if (!dd.open) dd.showModal();
-  if (!dSkP) dSkP = import('./dessert-sketch.js?v=73').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
+  if (!dSkP) dSkP = import('./dessert-sketch.js?v=74').then((m) => { dSk = m.createDessertSketch($('#dessertCanvas')); }).catch((e) => { console.error(e); dd.querySelector('.pd-stage').hidden = true; });
   await dSkP;
   dSk?.resume();
 }
