@@ -334,6 +334,9 @@ a { color: inherit; }
 /* לחם שום: התמונה על רקע חום חם, עם צל וריחוף עדין */
 .br-stage { display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at 50% 42%, #6a4220 0%, #3a2312 45%, #0b0806 92%); }
 .br-stage img { width: 86%; max-width: 560px; height: auto; filter: drop-shadow(0 26px 24px rgba(0,0,0,.6)); animation: brFloat 6s ease-in-out infinite; }
+/* עד שהתלת־ממד מוכן רואים את התמונה, ואז הוא נכנס בהדרגה */
+.br-stage canvas { transition: opacity .5s; }
+.br-stage.wait canvas { opacity: 0; }
 @keyframes brFloat { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(-1.5deg); } }
 @media (prefers-reduced-motion: reduce) { .br-stage img { animation: none; transform: rotate(-3deg); } }
 /* חלון הפתיחה: לחם השום ליד שלוש הפיצות, באותו גודל */
