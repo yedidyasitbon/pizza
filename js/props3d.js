@@ -4,7 +4,7 @@
    ========================================================= */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, param, mergeGeos, rgb, mixc } from './kit3d.js?v=74';
+import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, param, mergeGeos, rgb, mixc } from './kit3d.js?v=75';
 
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y)), PI = Math.PI, TAU = PI * 2;
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
@@ -57,12 +57,23 @@ const FR = `
       float d = length(q * vec2(.95, 1.75) + vec2(0., .02)), den = clamp(1.25 - d * 1.05 + (n2 - .5) * 1.1 + (n3 - .5) * .7, .03, .97);
       float gr = 0.; for (int i = 0; i < 3; i++) { vec2 g = w * (150. + 90. * float(i)); vec2 id = floor(g), f = fract(g) - .5 + (h1(id + 9.) - .5) * .4; gr = max(gr, step(h1(id + float(i) * 13.), den * .62) * smoothstep(.55, .3, length(f))); }
       float su = max(gr, smoothstep(.62, .95, den + (n4 - .5) * .5) * .86); c = mix(c, C(252., 249., 243.) * (.93 + .07 * n4), su); h = .3 * n2 + .25 * n3 + .12 * n4 + .2 * su;
+    } else if (uK == 11) {                                       // לחם שום: קרום זהוב מבעבע, קצוות שחומים, שני חתכים עם פנים בהיר
+      vec2 q = (u - .5) * uR; float n1 = fb(w * 1.5 + 2.), n2 = fb(w * 4.2 + 9.), n3 = fb(w * 14.), n4 = fb(w * 42.);
+      vec2 dd2 = abs(q) - vec2(.95, .25); float k = length(max(dd2, 0.)) + min(max(dd2.x, dd2.y), 0.) - .25, side = smoothstep(.2, .36, k + (n2 - .5) * .1);
+      float bk = clamp(.2 + (n1 - .5) * 1.5 + (n2 - .5) * .7 + .42 * smoothstep(.72, 1.25, abs(q.x)) + .2 * smoothstep(-.12, .14, k), 0., 1.);
+      c = mix(C(246., 222., 164.), C(236., 194., 118.), smoothstep(.08, .42, bk)); c = mix(c, C(202., 138., 68.), smoothstep(.42, .78, bk)); c = mix(c, C(150., 80., 32.), smoothstep(.7, 1., bk) * .85);
+      vec2 b1 = cel(w * 3.4 + n2 * .7), b2 = cel(w * 8. + n2); float s1 = step(.62, b1.y) * smoothstep(1.15, .25, b1.x + (n3 - .5) * .5), s2 = step(.7, b2.y) * smoothstep(1.2, .3, b2.x + (n3 - .5) * .5);
+      c = mix(c, C(146., 74., 28.), max(s1 * .85, s2 * .6)); c = mix(c, C(98., 46., 18.), s1 * smoothstep(.55, .2, b1.x + (n3 - .5) * .6) * .7);
+      c = mix(c, C(240., 214., 164.), side * .72); float mb = smoothstep(.62, .8, fb(w * 30.)); c = mix(c, C(252., 232., 184.), mb * .28); c *= .92 + .16 * n4;
+      float cut = 0., rim = 0.; for (int i = 0; i < 2; i++) { vec2 o = q - (i == 0 ? vec2(-.55, -.06) : vec2(.5, .09)); float a = .2; vec2 l = vec2(o.x * cos(a) + o.y * sin(a), -o.x * sin(a) + o.y * cos(a)); float t = l.x / .43, ww = .088 * sqrt(max(0., 1. - t * t)), dd = abs(l.y + (n2 - .5) * .03); if (abs(t) < 1.) { cut = max(cut, smoothstep(ww, ww * .72, dd)); rim = max(rim, smoothstep(ww + .07, ww, dd) * (1. - smoothstep(ww, ww * .8, dd)) * smoothstep(0., .03, ww)); } }
+      c = mix(c, C(164., 88., 34.), rim * .95 * smoothstep(.25, .5, n3 + .1)); float ho = smoothstep(.5, .62, fb(vec2(w.x * 9., w.y * 22.))); vec3 cr = mix(C(250., 232., 186.), C(236., 202., 138.), n3); cr = mix(cr, C(160., 104., 50.), ho * .85); c = mix(c, cr, cut);
+      h = mix(.35 * n2 + .25 * n3 + .12 * n4 + .12 * mb + .1 * s1, .5 + .3 * n3 - .45 * ho, cut);
     } else {                                                     // 9: לבנה בודדת / חימר
       float n = fb(w * 3.), n2 = fb(w * 16.); c = vec3(.72 + .36 * n) * (.84 + .3 * n2); c *= 1. - .35 * smoothstep(.66, .8, fb(w * 9. + 20.)); h = n * .5 + n2 * .5 - .5 * smoothstep(.66, .8, fb(w * 9. + 20.));
     }
     gl_FragColor = vec4(uP == 1 ? vec3(h) : c, 1.);
   }`;
-const KEYS = { table: [0, 1024, 1024, 5, 5], wood: [1, 512, 512, 3, 1], kraft: [2, 1024, 1024, 4, 4], bricks: [3, 1024, 1024, 4, 4], floor: [4, 1024, 1024, 6, 6], plaster: [5, 1024, 1024, 5, 5], dome: [6, 1024, 512, 10, 5], brushed: [7, 512, 512, 2, 2], bark: [8, 512, 256, 4, 2], clay: [9, 256, 256, 2, 2], calzone: [10, 2048, 1120, 2.2, 1.2] };
+const KEYS = { table: [0, 1024, 1024, 5, 5], wood: [1, 512, 512, 3, 1], kraft: [2, 1024, 1024, 4, 4], bricks: [3, 1024, 1024, 4, 4], floor: [4, 1024, 1024, 6, 6], plaster: [5, 1024, 1024, 5, 5], dome: [6, 1024, 512, 10, 5], brushed: [7, 512, 512, 2, 2], bark: [8, 512, 256, 4, 2], clay: [9, 256, 256, 2, 2], calzone: [10, 2048, 1120, 2.2, 1.2], garlic: [11, 2048, 1264, 3.4, 2.1] };
 const CACHE = new WeakMap();
 /* מחזיר { map, bump, glow } — ה־RT נשמר לכל renderer */
 export function surface(renderer, key) {

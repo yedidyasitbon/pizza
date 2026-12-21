@@ -4,7 +4,7 @@
    (שלפוחיות, חריכה, שמן) נצבעים פעם אחת בכרטיס הגרפי מאותן נוסחאות
    ========================================================= */
 import * as THREE from 'three';
-import { fbm, vnoise, rng, lerp, clamp01, smooth, cnv } from './kit3d.js?v=74';
+import { fbm, vnoise, rng, lerp, clamp01, smooth, cnv } from './kit3d.js?v=75';
 
 const TAU = Math.PI * 2;
 export const RS = 0.655;                 // גבול הרוטב במרחב הטקסטורה

@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-import { mulberry32, R, rnd, lerp, clamp01, easeInOut, easeOut, easeIn, V, hash3, vnoise, fbm, cnv, tex, speckle, spot, noiseCanvas, std } from './kit3d.js?v=74';
-import { smooth, param, setupRenderer, studioEnv, rgb, mixc } from './kit3d.js?v=74';
-import { mat, steel, makeTable, makeLadle, makeBottle, makePeel, makeCutterMesh, makeDoughBall, makeBoxMesh, archBrick, makeLog, makeCoals, surface } from './props3d.js?v=74';
-import { makePizzaBody } from './pizza3d.js?v=74';
-import { makePiece, setBake as bakeToppings } from './toppings3d.js?v=74';
+import { mulberry32, R, rnd, lerp, clamp01, easeInOut, easeOut, easeIn, V, hash3, vnoise, fbm, cnv, tex, speckle, spot, noiseCanvas, std } from './kit3d.js?v=75';
+import { smooth, param, setupRenderer, studioEnv, rgb, mixc } from './kit3d.js?v=75';
+import { mat, steel, makeTable, makeLadle, makeBottle, makePeel, makeCutterMesh, makeDoughBall, makeBoxMesh, archBrick, makeLog, makeCoals, surface } from './props3d.js?v=75';
+import { makePizzaBody } from './pizza3d.js?v=75';
+import { makePiece, setBake as bakeToppings } from './toppings3d.js?v=75';
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = REDUCED ? 0.4 : 1;
