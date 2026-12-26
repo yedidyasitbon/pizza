@@ -3,7 +3,7 @@
    טקסטורות בחתכים (עגבנייה, פטרייה, בזיליקום) וחומר שמשתנה באפייה
    ========================================================= */
 import * as THREE from 'three';
-import { R, rnd, lerp, clamp01, smooth, fbm, vnoise, cnv, tex, spot, speckle, param, mergeGeos, rgb, mixc } from './kit3d.js?v=76';
+import { R, rnd, lerp, clamp01, smooth, fbm, vnoise, cnv, tex, spot, speckle, param, mergeGeos, rgb, mixc } from './kit3d.js?v=77';
 
 const PI = Math.PI, TAU = PI * 2, S = Math.sin, C = Math.cos;
 const G = {}, M = {}, BAKE = [];
@@ -266,5 +266,7 @@ export function makePiece(id) {
 }
 /* אפייה: צבע וברק של כל התוספות לפי t */
 export function setBake(t) { for (const [m, to, r] of BAKE) { m.color.copy(m.userData.c0).lerp(to, t); if (r !== undefined) m.roughness = lerp(m.userData.r0, r, t); } }
+/* אבני בניין לתוספות נוספות (דף הסדנה) */
+export { blob, cuboid, ringGeo, rrect, phys, nz };
 /* גאומטריה וחומר של תוספת — לשימוש חוזר בפסטות */
 export function part(id, k = 0) { init(); return { geo: G[id][k % G[id].length], mat: M[FAM[id] || id][0] }; }

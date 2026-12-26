@@ -1,4 +1,4 @@
-import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=76';
+import { cfg, nextSaleDate, ymd, fromYmd, heDate, fmtPhone, isLocal, fetchOrders, fetchWeeks, adminEdit, sendOrder, closeDate, heDay, fetchStatus, applyStatus, saveStatus, thisWeekSale, regularClose, OPEN_UNTIL, nextSale, thisWeek, saleMoves } from './common.js?v=77';
 const FREE_PAY = 'ללא תשלום';                     // לעצמי / מתנה — לא נספר בסה״כ
 const PAYS = ['מזומן', 'ביט', 'פייבוקס', FREE_PAY];
 
@@ -285,7 +285,8 @@ $('#editForm').addEventListener('click', async (e) => {
   if (f === 'save') {
     const el = $('#editForm').elements, phone = el.phone.value.replace(/\D/g, '');
     if (!el.firstName.value.trim()) { $('#efErr').textContent = 'חסר שם'; return; }
-    if (!/^05\d{8}$/.test(phone)) { $('#efErr').textContent = 'מספר נייד לא תקין'; return; }
+    if (!/^05\d{8}$/.test(phone) && !String(editing.o.slot || '').startsWith('סדנה')) {   // בסדנה זוגית אין טלפון
+      $('#efErr').textContent = 'מספר נייד לא תקין'; return; }
     const items = editing.items.map((it) => ({ ...it, price: itemPrice(it) }));
     const order = {
       firstName: el.firstName.value.trim(), lastName: el.lastName.value.trim(), phone, slot: el.slot.value,

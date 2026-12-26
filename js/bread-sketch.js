@@ -3,8 +3,8 @@
    הנפשת הכנה (שמן ← שום ← טאבון) ואז סיבוב חופשי במגע
    ========================================================= */
 import * as THREE from 'three';
-import { V, lerp, clamp01, smooth, fbm, cnv, param, rng, setupRenderer, studioEnv } from './kit3d.js?v=76';
-import { mat, makeTable, makeBottle } from './props3d.js?v=76';
+import { V, lerp, clamp01, smooth, fbm, cnv, param, rng, setupRenderer, studioEnv } from './kit3d.js?v=77';
+import { mat, makeTable, makeBottle } from './props3d.js?v=77';
 
 const AX = 1.2, AZ = 0.5, H = 0.27, Y0 = 0.17, TAU = Math.PI * 2;
 const CUTS = [[-0.55, 0.06], [0.5, -0.09]], CA = Math.cos(0.2), SA = Math.sin(0.2);      // תואם לטקסטורה garlic ב־props3d

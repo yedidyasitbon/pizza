@@ -4,7 +4,7 @@
    (שלפוחיות, חריכה, שמן) נצבעים פעם אחת בכרטיס הגרפי מאותן נוסחאות
    ========================================================= */
 import * as THREE from 'three';
-import { fbm, vnoise, rng, lerp, clamp01, smooth, cnv } from './kit3d.js?v=76';
+import { fbm, vnoise, rng, lerp, clamp01, smooth, cnv } from './kit3d.js?v=77';
 
 const TAU = Math.PI * 2;
 export const RS = 0.655;                 // גבול הרוטב במרחב הטקסטורה
@@ -87,7 +87,7 @@ const FRAG = COMMON + `
     vec3 inn = mix(sB, che, a);
     if (uKind == 0) inn = mix(inn, C(226., 116., 40.), a * (1. - a) * 2.4 * .75);                        // שוליים כתומים של שמן ועגבנייה
     vec3 ol = cells(ww * 7.3 + 9., .1, .42); float oil = step(.52, ol.z) * smoothstep(1., .75, ol.x) * (1. - dome) * smoothstep(.1, -.05, t);
-    vec3 oc = uKind == 0 ? C(224., 112., 26.) : uKind == 3 ? C(150., 150., 30.) : C(230., 176., 62.);
+    vec3 oc = uKind == 5 ? sauce * 1.6 : uKind == 0 ? C(224., 112., 26.) : uKind == 3 ? C(150., 150., 30.) : C(230., 176., 62.);
     inn = mix(inn, inn * .55 + oc * .45, oil * .6);
     float hB = .010 + (.003 * arcs + .010 * n3 + .003 * n4) * (1. - th) + .030 * th + .022 * dome + .010 * n2 * th + .0022 * n3 * th - .006 * step(.62, b2.z) * smoothstep(.5, .0, b2.x) * th * (1. - dome);
     float rB = mix(rS + .05, .36 + .16 * n3, a); rB = mix(rB, .6, smoothstep(.5, .9, br)); rB = mix(rB, .13, oil);
@@ -122,10 +122,11 @@ const FRAG = COMMON + `
     else gl_FragColor = vec4(hBk / ${HMAX.toFixed(3)}, 0., 0., 1.);
   }`;
 
-const KIND = { red: 0, white: 1, rosa: 2, pesto: 3, bianca: 4 };
+const KIND = { red: 0, white: 1, rosa: 2, pesto: 3, bianca: 4, tint: 5 };
 const SAUCE = {                                    // שלושה גוונים (לינארי) וכמה גבינה מכסה
   red: ['#bb2c10', '#a01d0a', '#d2481c', 0.13], white: ['#f3ead4', '#ead9b4', '#fbf6e8', 0.12],
-  rosa: ['#e0743c', '#cf5a28', '#efa06a', 0.03], pesto: ['#66821f', '#4c6a14', '#8ba038', -0.05], bianca: ['#f0e6cc', '#e4cfa2', '#faf3e2', 0.05]
+  rosa: ['#e0743c', '#cf5a28', '#efa06a', 0.03], pesto: ['#66821f', '#4c6a14', '#8ba038', -0.05], bianca: ['#f0e6cc', '#e4cfa2', '#faf3e2', 0.05],
+  tint: ['#8a4a20', '#6a3412', '#a86434', 0.05]   // רוטב בצבע חופשי (דף הסדנה)
 };
 
 /* ---------- צורת הקרום: a = זווית, s = 0 בגבול הרוטב .. 1 בתחתית מבחוץ ---------- */
@@ -169,7 +170,7 @@ function bakeQuad() {
 }
 
 /* ---------- יצירת גוף פיצה ---------- */
-export function makePizzaBody(renderer, { kind = 'red', seed = 1, size = 1536, NA = 288, NR = 104 } = {}) {
+export function makePizzaBody(renderer, { kind = 'red', seed = 1, size = 1536, NA = 288, NR = 104, tint = null, cover = null } = {}) {
   const shape = makeShape(seed);
   const rt = (type = THREE.UnsignedByteType, s = size) => { const t = new THREE.WebGLRenderTarget(s, s, { depthBuffer: false, type }); t.texture.generateMipmaps = true; t.texture.minFilter = THREE.LinearMipmapLinearFilter; t.texture.anisotropy = 8; return t; };
   const T = { raw: rt(THREE.UnsignedByteType, size >> 1), sauce: rt(), baked: rt(), h: rt(THREE.HalfFloatType) }, probe = new THREE.WebGLRenderTarget(128, 128, { depthBuffer: false });
@@ -177,7 +178,7 @@ export function makePizzaBody(renderer, { kind = 'red', seed = 1, size = 1536, N
   let curKind = null;
   function setKind(k) {
     if (k === curKind || !SAUCE[k]) return; const first = curKind === null; curKind = k;
-    const q = bakeQuad(), u = q.u, S = SAUCE[k];
+    const q = bakeQuad(), u = q.u, S = [...SAUCE[k]]; if (tint) tint.forEach((c, i) => { S[i] = c; }); if (cover !== null) S[3] = cover;
     u.uSeed.value = seed; u.uKind.value = KIND[k]; u.uCover.value = S[3]; u.uS0.value.set(S[0]); u.uS1.value.set(S[1]); u.uS2.value.set(S[2]);
     shape.bubs.forEach((b, i) => u.uBub.value[i].set(b[0], -b[1], b[2], b[3]));
     const old = renderer.getRenderTarget(), pass = (i, t) => { u.uPass.value = i; renderer.setRenderTarget(t); renderer.render(q.sc, q.cam); };
