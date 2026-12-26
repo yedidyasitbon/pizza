@@ -4,8 +4,8 @@
    הרבה אבקת סוכר ופסי סירופ שוקולד מבריקים שמצטלבים
    ========================================================= */
 import * as THREE from 'three';
-import { V, lerp, clamp01, smooth, fbm, cnv, param, rng, setupRenderer, studioEnv } from './kit3d.js?v=78';
-import { mat, makeTable } from './props3d.js?v=78';
+import { V, lerp, clamp01, smooth, fbm, cnv, param, rng, setupRenderer, studioEnv } from './kit3d.js?v=79';
+import { mat, makeTable } from './props3d.js?v=79';
 
 /* ---------- צורה: חצי סהר עם פינות מעוגלות, משטח אחד רציף מלמעלה ועד מתחת ---------- */
 const CZ = -0.08, ZF = -0.5;                              // מרכז הצורה וקו הקיפול

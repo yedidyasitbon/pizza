@@ -3,7 +3,7 @@
    טקסטורות בחתכים (עגבנייה, פטרייה, בזיליקום) וחומר שמשתנה באפייה
    ========================================================= */
 import * as THREE from 'three';
-import { R, rnd, lerp, clamp01, smooth, fbm, vnoise, cnv, tex, spot, speckle, param, mergeGeos, rgb, mixc } from './kit3d.js?v=78';
+import { R, rnd, lerp, clamp01, smooth, fbm, vnoise, cnv, tex, spot, speckle, param, mergeGeos, rgb, mixc } from './kit3d.js?v=79';
 
 const PI = Math.PI, TAU = PI * 2, S = Math.sin, C = Math.cos;
 const G = {}, M = {}, BAKE = [];

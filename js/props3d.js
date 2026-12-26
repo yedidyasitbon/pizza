@@ -4,7 +4,7 @@
    ========================================================= */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, param, mergeGeos, rgb, mixc } from './kit3d.js?v=78';
+import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, param, mergeGeos, rgb, mixc } from './kit3d.js?v=79';
 
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y)), PI = Math.PI, TAU = PI * 2;
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };

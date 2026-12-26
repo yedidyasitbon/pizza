@@ -3,6 +3,7 @@
    אין כאן שרת ואין שירות חיצוני — הכול מילון מקומי
    ========================================================= */
 /* id ← מילים. הארוכות נבדקות קודם, כדי ש"בצל מקורמל" לא ייתפס כ"בצל" */
+import { PANTRY_WORDS, SAUCE_WORDS } from './workshop-pantry.js?v=79';
 const FOOD = {
   tomRoast: ['עגבניות מיובשות', 'עגבניות צלויות', 'עגבניות שרי צלויות', 'עגבניה מיובשת'],
   tomato: ['עגבניות שרי', 'עגבניות', 'עגבניה', 'עגבנייה', 'שרי'],
@@ -31,52 +32,78 @@ const FOOD = {
   berries: ['תותים', 'תות', 'פטל', 'חמוציות', 'דובדבנים', 'ענבים', 'רימון', 'גרגרי רימון', 'רימונים', 'צימוקים'], blueberry: ['אוכמניות', 'פירות יער', 'תמרים', 'תמר'],
   avocado: ['אבוקדו'], chocolate: ['שבבי שוקולד', 'קוביות שוקולד', 'אוראו', 'קינדר', 'קרמבו'], marsh: ['מרשמלו', 'מרשמלוס'], capers: ['צלפים'], carrot: ['גזר', 'גזרים'], artif: ['סוכריות צבעוניות', 'סוכריות']
 };
-const DRIZ = {
-  '#3d5a12': ['נטיפי פסטו', 'טפטופי פסטו', 'קצת פסטו'], '#d98a1c': ['דבש', 'סילאן', 'סירופ מייפל', 'מייפל'], '#3a1608': ['סירופ שוקולד', 'בלסמי', 'קרם בלסמי', 'רוטב שוקולד', 'רוטב סויה', 'טריאקי', 'קרמל'],
-  '#e6d2a4': ['טחינה', 'מיונז', 'איולי', 'רוטב אלף האיים', 'חמאת בוטנים'], '#c03312': ['שמן צ׳ילי', "שמן צ'ילי", 'סריראצ׳ה', "סריראצ'ה", 'קטשופ', 'סחוג', 'אריסה', 'הריסה', 'צ׳ילי מתוק', "צ'ילי מתוק", 'חריף'], '#c9a22e': ['שמן זית', 'שמן כמהין']
-};
-const SAUCE = [
-  [['נוטלה', 'ממרח שוקולד', 'שוקולד חלב', 'שוקולד מריר', 'שוקולד', 'ממרח לוטוס'], { kind: 'tint', tint: ['#4a2210', '#35160a', '#6a3418'], cover: -0.9 }], [['שוקולד לבן'], { kind: 'tint', tint: ['#f2e4c4', '#e8d4a8', '#fbf3e0'], cover: -0.9 }],
-  [['ברביקיו', 'רוטב ברביקיו'], { kind: 'tint', tint: ['#6a2410', '#4c1608', '#8a381a'] }], [['טחינה כרוטב', 'רוטב טחינה'], { kind: 'tint', tint: ['#dcc592', '#ccb078', '#ecdcb4'] }],
-  [['רוטב רוזה', 'רוזה'], { kind: 'rosa' }], [['רוטב פסטו', 'שמנת פסטו', 'פסטו'], { kind: 'pesto' }], [['שמנת ואגוז מוסקט', 'אגוז מוסקט', 'ביאנקה'], { kind: 'bianca' }],
-  [['רוטב שמנת', 'שמנת שום', 'שמנת', 'בסיס לבן', 'פיצה לבנה', 'רוטב לבן', 'לבנה', 'אלפרדו', 'בשמל'], { kind: 'white' }], [['רוטב עגבניות', 'רוטב אדום', 'פיצה אדומה', 'אדומה', 'רוטב', 'נפוליטנה', 'מרינרה'], { kind: 'red' }]
-];
 const HEART = ['בצורת לב', 'צורה של לב', 'צורת לב', 'כמו לב', 'לב'];
-const NAMED = { 'מרגריטה': ['babyMozz', 'basil'], 'הוואית': ['pineapple'], 'הוואי': ['pineapple'], 'ארבע גבינות': ['parmesan', 'goat', 'babyMozz'], '4 גבינות': ['parmesan', 'goat', 'babyMozz'], 'שקשוקה': ['egg', 'peppers', 'herbs'], 'יוונית': ['feta', 'kalamata', 'onion'], 'ירקות': ['peppers', 'zucchini', 'onion', 'mush'], 'מקסיקנית': ['meat', 'corn', 'chili'], 'חתונה': [], 'אנטיפסטי': ['eggplant', 'zucchini', 'peppers'] };
-const STOP = new Set('משהו מטורף מטורפים תפתיעו אותנו הפתעה מפתיע בא חשק בטעם סגנון בסגנון אהבה רומנטיקה עם את של על וגם גם או אבל רק הרבה המון מלא קצת טיפה מעט פיצה פיצת הפיצה מגש בצק דק עבה רוצה רוצים אנחנו אני לנו לי שלנו בבקשה תודה ממש מאוד יותר פחות כמה כל זה זאת יש שיהיה שתהיה תהיה יהיה ועליה עליה למעלה מלמעלה מעל בצד אחד אחת שני שתי צד הצד החצי חצי השני השנייה השניה והשני והחצי גבינה גבינת מוצרלה תוספת תוספות טרי טריים טרייה טריות צלוי צלויה צלויים צלויות קלוי קלויים קלויות פרוס פרוסות פרוסה קוביות חתיכות עלי עלים טעימה טעים טעימות רומנטית רומנטי מטורפת משוגעת מיוחדת מיוחד הכי אולי ואז אחר כך אחרי האפייה לפני עגולה גדולה קטנה בצורת צורה בלי ללא תעשו תעשה תכינו תשימו לשים שים שימו איטלקית פריכה פריך חם חמה כמו הכל הכול טוב טובה מעושן מעושנת'.split(' '));
+const NAMED = { 'מרגריטה': ['babyMozz', 'basil'], 'הוואית': ['pineapple'], 'הוואי': ['pineapple'], 'ארבע גבינות': ['parmesan', 'goat', 'babyMozz'], '4 גבינות': ['parmesan', 'goat', 'babyMozz'], 'שקשוקה': ['egg', 'peppers', 'herbs'], 'יוונית': ['feta', 'kalamata', 'onion'], 'ירקות': ['peppers', 'zucchini', 'onion', 'mush'], 'מקסיקנית': ['meat', 'corn', 'chili'], 'קפרזה': ['babyMozz', 'tomato', 'basil'], 'ניסואז': ['tuna', 'kalamata', 'egg'], 'אנטיפסטי': ['eggplant', 'zucchini', 'peppers'] };
+const STOP = ('קריצה חיוך שלום היי הי לכם מה נשמע אוהבים אוהבת אוהב אוהבות יום הולדת נישואים נישואין בעלי אשתי חברה חבר חברים מתנה ילדים שמח שמחה חתוך חתוכה חתוכות פינוק מסיבה אהובה אהוב יפה יפים חזק חלק שקט זוגית זוגי קלאסי קלאסית איטליה איטלקי ישראל ישראלי ישראלית כשר כשרה חלבי חלבית בשרי בשרית צמחוני צמחונית מושקעת מושקע מפנקת מפנק בריא בריאה כיף כיפית מגניב מגניבה חלום חלומית תפתיעו לחם זיגוג זילוף טפטוף טפטופי נטיפי נטיפים קרם ממרח בסיס סירופ שמן קריספי קראנצ׳י קראנצי מתוק מתוקה מלוח מלוחה חמוץ חמוצה ירוק ירוקה ירוקים ירוקות אדום אדומים אדומות צהוב צהובה סגול סגולה שחור שחורה שחורות לבנים לבנות מקורמל מקורמלת מקורמלים מטוגן מטוגנת מטוגנים מגורד מגורדת קצוץ קצוצה כבוש כבושים גס גרוס פירות ירקות ירק פרי דברים סוג סוגים שזה שיהיו תהיינה ביחד יחד גדולים קטנים אמיתי ביתי ביתית הבית שלי שלכם שתי שלוש שלושה ארבע כפול כפולה אקסטרה תוסיפו להוסיף אפשר משהו מטורף מטורפים תפתיעו אותנו הפתעה מפתיע בא חשק בטעם סגנון בסגנון אהבה רומנטיקה עם את של על וגם גם או אבל רק הרבה המון מלא קצת טיפה מעט פיצה פיצת הפיצה מגש בצק דק עבה רוצה רוצים אנחנו אני לנו לי שלנו בבקשה תודה ממש מאוד יותר פחות כמה כל זה זאת יש שיהיה שתהיה תהיה יהיה ועליה עליה למעלה מלמעלה מעל בצד אחד אחת שני שתי צד הצד החצי חצי השני השנייה השניה והשני והחצי גבינה גבינת מוצרלה תוספת תוספות טרי טריים טרייה טריות צלוי צלויה צלויים צלויות קלוי קלויים קלויות פרוס פרוסות פרוסה קוביות חתיכות עלי עלים טעימה טעים טעימות רומנטית רומנטי מטורפת משוגעת מיוחדת מיוחד הכי אולי ואז אחר כך אחרי האפייה לפני עגולה גדולה קטנה בצורת צורה בלי ללא תעשו תעשה תכינו תשימו לשים שים שימו איטלקית פריכה פריך חם חמה כמו הכל הכול טוב טובה מעושן מעושנת').split(' ');
 
-const L = 'א-ת', esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const LEX = [];
-for (const [id, ws] of Object.entries(FOOD)) ws.forEach((w) => LEX.push([w, { food: [id] }]));
-for (const [c, ws] of Object.entries(DRIZ)) ws.forEach((w) => LEX.push([w, { driz: c }]));
-for (const [ws, s] of SAUCE) ws.forEach((w) => LEX.push([w, { sauce: s }]));
-for (const [w, ids] of Object.entries(NAMED)) LEX.push([w, { food: ids }]);
-HEART.forEach((w) => LEX.push([w, { heart: true }]));
-LEX.push(['טבעונית', { cover: -0.9 }], ['טבעוני', { cover: -0.9 }], ['בלי גבינה', { cover: -0.9 }], ['ללא גבינה', { cover: -0.9 }], ['אקסטרה גבינה', { cover: 0.22 }], ['הרבה גבינה', { cover: 0.22 }], ['המון גבינה', { cover: 0.22 }], ['מלא גבינה', { cover: 0.22 }]);
-LEX.sort((a, b) => b[0].length - a[0].length);
-const RX = LEX.map(([w, v]) => [w, v, new RegExp(`(^|[^${L}])([ובהלמשכ]{0,2})(${esc(w)})(?![${L}])`, 'g')]);
+
+/* ---------- ניקוי: אותיות סופיות, כתיב מלא/חסר, גרשיים וניקוד — כדי שכתיב שונה ייתפס כאותה מילה ---------- */
+const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const N = (w) => w.toLowerCase().replace(/[\u0591-\u05C7'"׳״’`“”]/g, '').replace(/[ךםןףץ]/g, (c) => FIN[c]).replace(/י+/g, 'י').replace(/ו+/g, 'ו').replace(/(.{3})א$/, '$1ה');
+const STOPN = new Set(STOP.map(N));
+const LEX = new Map(), SINGLE = [];                       // מילה ראשונה → ביטויים, הארוך קודם
+const put = (w, v) => { const k = w.split(' ').map(N), key = k.join(' '); if (put.seen.has(key)) return; put.seen.add(key); (LEX.get(k[0]) || LEX.set(k[0], []).get(k[0])).push({ k, v }); if (k.length === 1 && key.length >= 4) SINGLE.push([key, v]); };
+put.seen = new Set();
+HEART.forEach((w) => put(w, { heart: true }));
+for (const w of ['טבעונית', 'טבעוני', 'בלי גבינה', 'ללא גבינה', 'בלי מוצרלה', 'ללא מוצרלה']) put(w, { cover: -0.9 });
+for (const w of ['אקסטרה גבינה', 'הרבה גבינה', 'המון גבינה', 'מלא גבינה', 'הרבה מוצרלה', 'אקסטרה מוצרלה', 'כפול גבינה']) put(w, { cover: 0.22 });
+for (const [w, ids] of Object.entries(NAMED)) put(w, { food: ids });
+PANTRY_WORDS.forEach(([w, id]) => put(w, { food: [id] }));
+SAUCE_WORDS.forEach(([w, s]) => put(w, { sauce: s }));
+for (const [id, ws] of Object.entries(FOOD)) ws.forEach((w) => put(w, { food: [id] }));
+LEX.forEach((l) => l.sort((a, b) => b.k.length - a.k.length));
+/* המילה עצמה, ואחריה בלי אותיות שימוש (ו, ה, ב, עם...) */
+const forms = (n) => { const o = [n]; for (let i = 1; i <= 2 && n.length - i >= 2 && /[ובהלמשכ]/.test(n[i - 1]); i++) o.push(n.slice(i)); return o; };
+const isStop = (n) => forms(n).some((f) => STOPN.has(f));
+/* מרחק עריכה עם החלפת אותיות סמוכות */
+function dist(a, b) {
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9;
+  const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+  return d[m][n];
+}
+function guess(n) {
+  let best = null, bd = 9;
+  for (const f of forms(n)) { if (f.length < 4) continue; const lim = f.length >= 7 ? 2 : 1, srt = [...f].sort().join(''); for (const [k, v] of SINGLE) { if (Math.max(f.length, k.length) < 5 && [...k].sort().join('') !== srt) continue; const d = dist(f, k) + (f === n ? 0 : 0.1); if (d < bd && d <= lim + 0.1) { bd = d; best = v; } } }
+  return best;
+}
+
+const same = (n, k) => n === k || n === 'ה' + k || (k.length >= 4 && dist(n, k) <= (k.length >= 6 ? 2 : 1) && !(LEX.has(n) && n.length >= 4));
 
 export function parseWish(text) {
-  const src = ' ' + String(text).replace(/[\u0591-\u05C7]/g, '').replace(/[״“”]/g, '"').replace(/[’`]/g, "'").replace(/\s+/g, ' ') + ' ';
-  let m = src; const hits = [];
-  for (const [w, v, rx] of RX) m = m.replace(rx, (all, pre, pf, word, at) => { hits.push({ at: at + pre.length + pf.length, w, v }); return pre + '\u0001'.repeat(all.length - pre.length); });
-  hits.sort((a, b) => a.at - b.at);
+  const T = [...String(text).matchAll(/[^\s,.;:!?+()\/\-–]+/g)].map((m) => ({ w: m[0], n: N(m[0]), brk: /[,.;:!?+()\/\-–\n]\s*$/.test(String(text).slice(0, m.index)) })).filter((t) => t.n);
+  const hits = [], unknown = [];
+  for (let i = 0; i < T.length;) {
+    let best = null;
+    if (STOPN.has(T[i].n) && !LEX.has(T[i].n)) { i++; continue; }
+    for (const f of forms(T[i].n)) for (const p of (f.length > 2 || f === T[i].n || T[i].n === 'ו' + f || T[i].n === 'ה' + f) && LEX.get(f) || []) {
+      if (best && p.k.length <= best.k.length) break;
+      if (p.k.every((k, j) => !j || (T[i + j] && !T[i + j].brk && same(T[i + j].n, k)))) { best = p; break; }
+    }
+    if (best) { hits.push({ at: i, v: best.v }); i += best.k.length; continue; }
+    const t = T[i];
+    if (!isStop(t.n) && t.n.length > 1 && !/^\d+$/.test(t.n)) { const g = guess(t.n); if (g) hits.push({ at: i, v: g }); else unknown.push(t.w.length > 3 ? t.w.replace(/^ו(?!ו)/, '') : t.w); }
+    i++;
+  }
+  const is = (t, re) => !!t && forms(t.n).some((f) => re.test(f));
   /* חצי־חצי: כל "חצי" פותח צד חדש */
-  const halves = [...src.matchAll(new RegExp(`(^|[^${L}])[ובה]{0,2}חצי(?![${L}])`, 'g'))].map((x) => x.index);
-  if (halves.length === 1) { const o = src.slice(halves[0] + 5).search(/ ו?(ה?שני|ה?צד ה?שני|בשני)(?![א-ת])/); if (o >= 0) halves.push(halves[0] + 5 + o); }
-  const side = (at) => halves.length < 2 ? 0 : at < halves[0] ? 0 : at < halves[1] ? 1 : -1;
-  const spec = { kind: 'red', items: [], drizzles: [] }, drawn = []; let sauceSet = false;
-  for (const h of hits) {
-    const seg = src.slice(0, h.at).split(/[,.;\n+]| עם | אבל | רק /).pop();                       // שלילה ודגש — רק מתוך אותו חלק של המשפט
-    if (/(^|[ ו])(בלי|ללא|לא)( |$)/.test(seg)) continue;
-    const amt = /(הרבה|המון|מלא|אקסטרה|כפול)[^,]{0,6}$/.test(seg) ? 1.7 : /(קצת|טיפה|מעט)[^,]{0,6}$/.test(seg) ? 0.55 : 1, { v, w } = h;
+  const halves = []; T.forEach((t, i) => { if (is(t, /^חצי$/)) halves.push(i); });
+  if (halves.length === 1) { const o = T.findIndex((t, i) => i > halves[0] && is(t, /^(שני|שניה|אחר)$/)); if (o > 0) halves.push(o); }
+  const side = (at) => halves.length < 2 || at < halves[0] ? 0 : at < halves[1] ? 1 : -1;
+  const spec = { kind: 'red', items: [], drizzles: [] }; let sauceSet = false, known = 0;
+  for (const { at, v } of hits) {
+    let s = at; while (s > 0 && !T[s].brk && !is(T[s - 1], /^(עמ|אבל|רק)$/)) s--;                    // תחילת אותו חלק של המשפט
+    if (T.slice(s, at).some((t) => is(t, /^(בלי|ללא|לא)$/))) continue;
+    known++;
+    const near = T.slice(Math.max(s, at - 2), at), amt = near.some((t) => is(t, /^(הרבה|המונ|מלא|אקסטרה|כפול)$/)) ? 1.7 : near.some((t) => is(t, /^(קצת|טיפה|מעט)$/)) ? 0.55 : 1, prev = at > s ? T[at - 1] : null;
     if (v.heart) spec.heart = true;
     if (v.cover !== undefined) spec.cover = v.cover;
-    if (v.sauce) { if (sauceSet) { if (v.sauce.kind === 'pesto') spec.drizzles.push({ c: '#3d5a12', side: side(h.at) }); if (v.sauce.kind === 'tint' && v.sauce.cover) spec.drizzles.push({ c: v.sauce.tint[1], side: side(h.at) }); } else { Object.assign(spec, v.sauce); sauceSet = true; } }
-    if (v.driz) spec.drizzles.push({ c: v.driz, side: side(h.at) });
-    (v.food || []).forEach((id) => { const s = side(h.at); if (!spec.items.some((x) => x.id === id && x.side === s)) spec.items.push({ id, amt, side: s }); });
-    if (!drawn.includes(w)) drawn.push(w);
+    if (v.sauce) {
+      const base = !sauceSet && !is(prev, /^(סירופ|זילופ|טפטופ|טפטופי|נטיפי|קצת|מעט)$/) && (v.sauce.mode !== 'd' || is(prev, /^(רוטב|בסיס|ממרח)$/));
+      if (base) { Object.assign(spec, v.sauce.base, spec.cover !== undefined ? { cover: spec.cover } : {}); sauceSet = true; } else spec.drizzles.push({ c: v.sauce.drip, side: side(at) });
+    }
+    (v.food || []).forEach((id) => { const sd = side(at); if (!spec.items.some((x) => x.id === id && x.side === sd)) spec.items.push({ id, amt, side: sd }); });
   }
-  const unknown = [...new Set(m.split(new RegExp(`[^${L}a-zA-Z'"\u0001]+`)).filter((w) => w.length > 1 && !w.includes('\u0001')).filter((w) => !STOP.has(w) && !STOP.has(w.replace(/^[ובהלמשכ]/, '')) && !STOP.has(w.replace(/^[ובהלמשכ]{2}/, ''))))];
-  return { spec, drawn, unknown };
+  return { spec, known, unknown: [...new Set(unknown)] };
 }
+export const lexiconSize = () => put.seen.size;

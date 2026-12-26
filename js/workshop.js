@@ -1,13 +1,13 @@
 /* סדנה זוגית: בחירת ארבע פיצות, שמות בני הזוג ושליחה לאותו גיליון הזמנות */
-import { cfg, ymd, sendOrder } from './common.js?v=78';
-import { parseWish } from './workshop-words.js?v=78';
+import { cfg, ymd, sendOrder } from './common.js?v=79';
+import { parseWish } from './workshop-words.js?v=79';
 
-const $ = (s) => document.querySelector(s), V = '?v=78', MAX = 4;
+const $ = (s) => document.querySelector(s), V = '?v=79', MAX = 4;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOUGH = `images/workshop/dough.webp${V}`, KEY = 'pizza.workshop';
 let art = null;
-const loadArt = () => (art ||= import('./workshop-art.js?v=78').catch((e) => { art = null; throw e; }));
+const loadArt = () => (art ||= import('./workshop-art.js?v=79').catch((e) => { art = null; throw e; }));
 
 /* ---------- מצב ---------- */
 let st = { four: [], extra: {}, a: '', b: '' };

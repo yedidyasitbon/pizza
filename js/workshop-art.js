@@ -3,10 +3,11 @@
    עם עוד תוספות, רטבים, פיצת חצי־חצי וצורת לב
    ========================================================= */
 import * as THREE from 'three';
-import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, spot, param, mergeGeos, rgb, mixc, setupRenderer, studioEnv, rng } from './kit3d.js?v=78';
-import { makePizzaBody, RS } from './pizza3d.js?v=78';
-import { makePiece, setBake, part, blob, cuboid, ringGeo, rrect, phys, nz, FOOT } from './toppings3d.js?v=78';
-import { makeDoughBall } from './props3d.js?v=78';
+import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, spot, param, mergeGeos, rgb, mixc, setupRenderer, studioEnv, rng } from './kit3d.js?v=79';
+import { makePizzaBody, RS } from './pizza3d.js?v=79';
+import { makePiece, setBake, part, blob, cuboid, ringGeo, rrect, phys, nz, FOOT } from './toppings3d.js?v=79';
+import { PANTRY } from './workshop-pantry.js?v=79';
+import { makeDoughBall } from './props3d.js?v=79';
 
 const TAU = Math.PI * 2, S = Math.sin, C = Math.cos, FLAT = RS * 1.88;
 const G = {}, wet = (r = 0.36, c = 0.4) => phys({ roughness: r, clearcoat: c, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
@@ -52,7 +53,7 @@ const MAKE = {
   leaves: () => ({ geo: [0, 1, 2, 3].map((k) => leaf(0.36, 0.062, '#3a7420', '#8ab85a', k, 1)), mat: wet(0.46, 0.2), n: 20, foot: 0.08, fresh: true }),
   spinach: () => ({ geo: [0, 1, 2].map((k) => leaf(0.26, 0.09, '#2a5c1c', '#76a04a', k)), mat: wet(0.42, 0.3), n: 13, foot: 0.1, fresh: true }),
   herbs: () => ({ geo: [0, 1].map((k) => cluster(6, 0.09, (i) => leaf(0.055, 0.016, '#3a7a20', '#6aa03a', i + k))), mat: wet(0.5, 0.1), n: 22, foot: 0.04, fresh: true }),
-  nuts: () => ({ geo: [0, 1, 2].map((k) => cluster(4, 0.055, (i) => lump([0.034, 0.017, 0.019], '#ecd09a', '#b87a34', i + k * 5, 0.25))), mat: wet(0.45, 0.2), n: 15, foot: 0.06 }),
+  nuts: () => ({ geo: [0, 1, 2].map((k) => cluster(4, 0.055, (i) => lump([0.034, 0.017, 0.019], '#ecd09a', '#b87a34', i + k * 5, 0.25))), mat: wet(0.45, 0.2), n: 16, foot: 0.06 }),
   sesame: () => ({ geo: [0, 1].map((k) => cluster(14, 0.13, (i) => lump([0.011, 0.005, 0.007], '#f2e0b0', '#c89a54', i + k, 0.2))), mat: wet(0.5, 0.1), n: 17, foot: 0.05 }),
   capers: () => ({ geo: [0, 1].map((k) => cluster(4, 0.06, (i) => lump([0.02, 0.018, 0.02], '#6a7a30', '#4a5a20', i + k, 0.2))), mat: wet(0.35, 0.4), n: 13, foot: 0.06 }),
   parmesan: () => ({ geo: [0, 1, 2].map((k) => param(16, 8, (u, v) => { const x = (u - 0.5) * 0.22, z = (v - 0.5) * 0.09 * (1 + 0.3 * S(u * 8 + k)); return { p: [x, 0.03 + 0.03 * S(u * 4 + k) + 0.012 * S(v * 5 + k), z], c: mixc(rgb('#f7e9bc'), rgb('#e6c980'), clamp01(0.4 + nz(x * 40, 1, z * 40, k) * 2)) }; })), mat: wet(0.55, 0.1), n: 13, foot: 0.09, fresh: true }),
@@ -70,13 +71,38 @@ const MAKE = {
   artif: () => ({ geo: [0, 1].map((k) => cluster(9, 0.13, (i) => lump([0.02, 0.006, 0.006], ['#e84a6a', '#f2c02a', '#4aa8d8', '#6abf4a', '#f08ac0'][i % 5], ['#e84a6a', '#f2c02a', '#4aa8d8', '#6abf4a', '#f08ac0'][i % 5], i, 0))), mat: wet(0.3, 0.5), n: 17, foot: 0.05, fresh: true })
 };
 function vnear(a, k) { return 0.5 + 0.5 * S(a * 3 + k * 2) * S(a * 7 + 1); }
+/* ---------- צורות כלליות למזווה: צורה + צבעים + מידות ---------- */
+const bit = (s, a, b, k) => blob(8, 6, (d) => { const w = 1 + nz(d[0] * 2, d[1] * 2, d[2] * 2, k) * 0.5; return [d[0] * s * w * 1.2, s * 0.7 + d[1] * s * 0.8 * w, d[2] * s * w]; }, () => mixc(rgb(a), rgb(b), R()));
+const ribbon = (L, W, a, b, k) => param(26, 12, (u, v) => { const x = (u - 0.5) * L, e = 1 - 0.35 * Math.pow(Math.abs(u * 2 - 1), 4), z = (v - 0.5) * W * e * (1 + 0.12 * S(u * 9 + k)); return { p: [x, 0.03 + 0.018 * S(u * 8 + k) + 0.016 * S(v * 5 + u * 4 + k), z], c: mixc(rgb(a), rgb(b), smooth(0.45, 0.75, 0.5 + 0.5 * S(v * 11 + S(u * 5 + k) * 1.2) + nz(x * 12, 1, z * 12, k) * 0.5)) }; });
+const SHAPES = {
+  sl: ([rim, face, mark], [r, m = 'd']) => ({ ...slice(+r, 0.01, rim, (x, W) => {
+    const c = W / 2; fill(x, W, face); dots(x, W, 40, [face, mark], 6, 20, 0.22);
+    const core = (q) => { x.fillStyle = mark; x.beginPath(); x.arc(c, c, q, 0, 7); x.fill(); }; if (m === 'c') core(54);
+    if (m === 'd') dots(x, W, 90, [mark, mark, rim], 4, 11, 0.75);
+    if (m === 'o') for (let i = 1; i < 6; i++) { x.strokeStyle = mark; x.globalAlpha = 0.8; x.lineWidth = 6; x.beginPath(); x.arc(c, c, i * 21, 0, 7); x.stroke(); x.globalAlpha = 1; }
+    if (m === 'r') { x.strokeStyle = mark; x.lineWidth = 7; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; x.beginPath(); x.moveTo(c, c); x.lineTo(c + C(a) * 104, c + S(a) * 104); x.stroke(); } x.lineWidth = 12; x.beginPath(); x.arc(c, c, 108, 0, 7); x.stroke(); }
+    if (m === 's') { core(26); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, q = 58 + (i % 2) * 12; x.fillStyle = mark; x.beginPath(); x.ellipse(c + C(a) * q, c + S(a) * q, 11, 5, a, 0, 7); x.fill(); } }
+  }), n: Math.max(7, Math.min(16, Math.round(1.25 / r))), foot: +r }),
+  st: ([a, b], [L, w, h, bend]) => ({ geo: [0, 1, 2].map((k) => strip(+L, +w, +h, +bend + k * 0.3, a, b, k)), mat: wet(0.34, 0.45), n: L > 0.2 ? 12 : 16, foot: Math.min(0.12, L * 0.42) }),
+  lf: ([a, b], [L, w, lob]) => ({ geo: [0, 1, 2].map((k) => leaf(+L, +w, a, b, k, +lob)), mat: wet(0.45, 0.25), n: L < 0.15 ? 18 : 13, foot: Math.max(0.05, L * 0.34), fresh: true }),
+  cl: ([a, b], [n, sp, s]) => ({ geo: [0, 1, 2].map((k) => cluster(+n, +sp, (i) => +s < 0.013 ? bit(+s, a, b, i + k * 7) : lump([s * 1.15, s * 0.9, +s], i % 3 === 2 ? b : a, i % 3 === 2 ? a : b, i + k * 7, 0.22))), mat: wet(0.34, 0.45), n: 14, foot: +sp }),
+  ck: ([a, b, c], [x, y, z]) => ({ geo: [0, 1, 2].map((k) => chunk(+x, +y, +z, a, b, c, k, 0.04)), mat: wet(0.42, 0.3), n: x > 0.07 ? 13 : 16, foot: x * 1.15 }),
+  lp: ([a, b], [x, y, z]) => ({ geo: [0, 1, 2].map((k) => lump([+x, +y, +z], a, b, k, 0.4)), mat: wet(0.36, 0.45), n: x > 0.1 ? 5 : 14, foot: x * 1.1, fresh: x > 0.1, max: x > 0.1 ? 0.85 : 0 }),
+  sh: ([a, b], [n, L, w]) => ({ geo: [0, 1, 2].map((k) => cluster(+n, L * 0.5, (i) => strip(L * rnd(0.6, 1.1), +w, w * 0.7, rnd(-9, 9), a, b, i + k * 9).translate(0, i * 0.0025, 0))), mat: wet(0.44, 0.25), n: 13, foot: Math.max(0.06, L * 0.6) }),
+  dl: ([a, b], [r]) => ({ geo: [0, 1].map((k) => param(48, 18, (u, v) => { const t = u * TAU, q = r * v * (1 + 0.08 * S(t * 3 + k) + 0.03 * S(t * 5 + k)), sw = 0.5 + 0.5 * S(t * 2 + v * 11 + k); return { p: [C(t) * q, 0.004 + 0.034 * (1 - v ** 3) + 0.009 * sw * (1 - v), S(t) * q], c: mixc(rgb(a), rgb(b), clamp01(0.2 + 0.5 * (1 - sw) * v)) }; }, { wrap: true, flip: true })), mat: wet(0.32, 0.45), n: 8, foot: +r, fresh: true }),
+  pw: ([a, b]) => ({ geo: [0, 1].map((k) => cluster(34, 0.2, (i) => bit(rnd(0.006, 0.013), a, b, i + k))), mat: wet(0.7, 0), n: 26, foot: 0.05, fresh: true }),
+  rg: ([a, b], [r]) => ({ geo: [0, 1, 2].map((k) => ringGeo(40, rrect(r * 0.13 + 0.004, r * 0.1 + 0.006, r * 0.06 + 0.002, () => rgb(a), () => rgb(b), () => mixc(rgb(a), rgb(b), 0.6)), (t) => r * (1 + 0.08 * S(t * 2 + k) + 0.03 * S(t * 3 + k * 2)), 0, (t) => 0.02 + 0.006 * S(t * 2 + k))), mat: wet(0.36, 0.4), n: r < 0.04 ? 24 : 13, foot: Math.max(0.045, +r) }),
+  sv: ([a, b], [L, w]) => ({ geo: [0, 1, 2].map((k) => ribbon(+L, +w, a, b, k)), mat: wet(0.4, 0.35), n: 9, foot: L * 0.4 })
+};
+for (const [id, p] of Object.entries(PANTRY)) MAKE[id] = () => { const d = SHAPES[p.shape](p.c, p.d), k = d.max || p.shape === 'pw' ? 1 : 1.38; return { ...d, sc: k, foot: d.foot * k * 0.94, n: Math.round(d.n * (d.max ? 1 : 1.1)) }; };
+
 const COUNT = { tomato: 11, tomRoast: 11, greenOlive: 15, kalamata: 13, tuna: 12, caraOnion: 12, onion: 11, chili: 14, feta: 17, garlic: 11, corn: 18, sweetRoast: 10, sweet: 15, mush: 12, basil: 8, babyMozz: 8 };
 const FRESH = new Set(['basil', 'babyMozz']);
 
 function piece(id) {
   if (!MAKE[id]) { const g = makePiece(COUNT[id] ? id : 'corn'); return g; }
   const d = G[id] || (G[id] = MAKE[id]()), g = new THREE.Group(), m = new THREE.Mesh(d.geo[(R() * d.geo.length) | 0], d.mat);
-  m.castShadow = m.receiveShadow = true; m.rotation.set(rnd(-0.08, 0.08), R() * TAU, rnd(-0.08, 0.08), 'YXZ'); m.scale.setScalar(rnd(0.9, 1.12)); g.add(m); g.scale.setScalar(1.15); g.userData.foot = d.foot; return g;
+  m.castShadow = m.receiveShadow = true; m.rotation.set(rnd(-0.08, 0.08), R() * TAU, rnd(-0.08, 0.08), 'YXZ'); m.scale.setScalar(rnd(0.9, 1.12)); g.add(m); g.scale.setScalar(1.15 * (d.sc || 1)); g.userData.foot = d.foot; return g;
 }
 const info = (id) => MAKE[id] ? (G[id] || (G[id] = MAKE[id]())) : { n: COUNT[id] || 12, foot: FOOT[id] || 0.08, fresh: FRESH.has(id) };
 
@@ -138,9 +164,17 @@ async function paint(spec, { size = 720, tilt = 0.42, seed = 1 + Math.random() *
     await tick();
   }
   body.setContacts(contacts);
-  for (const z of spec.drizzles || []) {                       // נטיפים: קו מתפתל מצד לצד
-    const pts = [], rows = 8; for (let i = 0; i <= rows * 14; i++) { const v = i / (rows * 14), zz = lerp(-1.02, 1.02, v), w = Math.sqrt(Math.max(0, 1.06 - zz * zz)); let x = S(v * rows * Math.PI) * w * 0.92; if (z.side) x = z.side * (0.08 + Math.abs(x) * 0 + (0.5 + 0.5 * S(v * rows * Math.PI)) * w * 0.84); const [a, b] = W(x, zz + 0.05 * S(i)); pts.push(new THREE.Vector3(a, body.heightAt(x, zz) + 0.026, b)); }
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 420, 0.022, 7), m = new THREE.Mesh(geo, phys({ color: z.c, vertexColors: false, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1 })); geo.computeVertexNormals(); m.castShadow = true; m.scale.y = 1; g.add(m); junk.push(geo, m.material);
+  for (const [zi, z] of (spec.drizzles || []).entries()) {      // זילוף: זיגזג אלכסוני לא אחיד, עם טיפות בקצה
+    const m = phys({ color: z.c, vertexColors: false, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1 }), pts = [], rows = 13, th = z.side ? 0.25 : 0.5 + zi * 1.15, ct = C(th), sn = S(th); junk.push(m);
+    const put = (x, q) => { const [a, b] = W(x, q); return new THREE.Vector3(a, body.heightAt(x, q) + 0.022, b); };
+    for (let i = 0; i <= rows; i++) {
+      const v = lerp(-1, 1, i / rows) + (r() - 0.5) * 0.05, w = Math.sqrt(Math.max(0.02, 1.12 - v * v)) * lerp(0.8, 1, r()), end = i % 2 ? 1 : -1;
+      for (const k of [-1, -0.45, 0.1, 0.62]) { const u = k * end * w, q = v + (k + 1) / 2 * (2 / rows) * 0.9 + (r() - 0.5) * 0.03; let x = u * ct - q * sn, y = u * sn + q * ct; if (z.side) x = z.side * (0.07 + (x + 1.06) * 0.46); const l = Math.hypot(x, y); if (l > 1.08) { x *= 1.08 / l; y *= 1.08 / l; } pts.push([x, y]); }
+    }
+    const flat = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, 0, y)), false, 'catmullrom', 0.6).getPoints(520).map((p) => put(p.x, p.z));
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(flat), 900, 0.015, 7), line = new THREE.Mesh(geo, m); line.castShadow = true; g.add(line); junk.push(geo);
+    const dg = new THREE.SphereGeometry(1, 14, 10); junk.push(dg);
+    for (let i = 0; i < 16; i++) { const a = r() * TAU, q = Math.sqrt(r()) * 1.05; let x = C(a) * q; if (z.side) x = z.side * Math.abs(x); const d = new THREE.Mesh(dg, m), e = lerp(0.014, 0.034, r() ** 2); d.position.copy(put(x, S(a) * q)); d.position.y -= 0.01; d.scale.set(e, e * 0.5, e); d.castShadow = true; g.add(d); }
   }
   if (spec.heart) heartBody(body.mesh);
   g.add(body.mesh); scene.add(g); await tick();
