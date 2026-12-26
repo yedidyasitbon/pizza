@@ -1,13 +1,13 @@
 /* סדנה זוגית: בחירת ארבע פיצות, שמות בני הזוג ושליחה לאותו גיליון הזמנות */
-import { cfg, ymd, money, sendOrder } from './common.js?v=77';
-import { parseWish } from './workshop-words.js?v=77';
+import { cfg, ymd, sendOrder } from './common.js?v=78';
+import { parseWish } from './workshop-words.js?v=78';
 
-const $ = (s) => document.querySelector(s), V = '?v=77', MAX = 4;
+const $ = (s) => document.querySelector(s), V = '?v=78', MAX = 4;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const DOUGH = `images/workshop/dough.webp${V}`, KEY = 'pizza.workshop';
 let art = null;
-const loadArt = () => (art ||= import('./workshop-art.js?v=77').catch((e) => { art = null; throw e; }));
+const loadArt = () => (art ||= import('./workshop-art.js?v=78').catch((e) => { art = null; throw e; }));
 
 /* ---------- מצב ---------- */
 let st = { four: [], extra: {}, a: '', b: '' };
@@ -103,8 +103,8 @@ $('#wildMore').addEventListener('click', () => { if (st.four.length >= MAX) retu
 
 /* ---------- ליד הפיצות ---------- */
 const EX = [
-  ...(cfg.pastas || []).map((p) => ({ id: `p-${p.id}`, type: 'pasta', name: `פסטה ${p.name}`, desc: p.desc, price: p.price })),
-  ...(cfg.sidesLive ? cfg.sides || [] : []).map((s) => ({ id: `s-${s.id}`, type: 'side', name: s.name, desc: s.desc, price: s.price }))
+  ...(cfg.pastas || []).map((p) => ({ id: `p-${p.id}`, type: 'pasta', name: `פסטה ${p.name}`, desc: p.desc })),
+  ...(cfg.sidesLive ? cfg.sides || [] : []).map((s) => ({ id: `s-${s.id}`, type: 'side', name: s.name, desc: s.desc }))
 ];
 $('#extras').addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (!b) return; const id = b.dataset.x; st.extra[id] = Math.max(0, Math.min(9, (st.extra[id] || 0) + +b.dataset.d)); render(); $(`[data-x="${id}"][data-d="${b.dataset.d}"]`)?.focus(); });
 const picked = () => EX.filter((x) => st.extra[x.id]);
@@ -114,8 +114,8 @@ const row = (p, i) => p ? `<li><img src="${p.img}" alt=""><div><b>${esc(p.name)}
 function render(pop = -1) {
   save(); const n = st.four.length, left = MAX - n, slots = Array.from({ length: MAX }, (_, i) => st.four[i]);
   $('#four').innerHTML = slots.map(row).join('');
-  $('#sideSum').innerHTML = picked().map((x) => `<li>${st.extra[x.id]} × ${esc(x.name)}${cfg.showPrices ? `, ${money(x.price * st.extra[x.id])}` : ''}</li>`).join('');
-  $('#extras').innerHTML = EX.map((x) => { const q = st.extra[x.id] || 0; return `<li><div><b>${esc(x.name)}${cfg.showPrices ? ` · ${money(x.price)}` : ''}</b><small>${esc(x.desc)}</small></div><span class="qty"><button type="button" data-x="${x.id}" data-d="-1" ${q ? '' : 'disabled'} aria-label="פחות ${esc(x.name)}">−</button><span>${q}</span><button type="button" data-x="${x.id}" data-d="1" aria-label="עוד ${esc(x.name)}">+</button></span></li>`; }).join('');
+  $('#sideSum').innerHTML = picked().map((x) => `<li>${st.extra[x.id]} × ${esc(x.name)}</li>`).join('');
+  $('#extras').innerHTML = EX.map((x) => { const q = st.extra[x.id] || 0; return `<li><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div><span class="qty"><button type="button" data-x="${x.id}" data-d="-1" ${q ? '' : 'disabled'} aria-label="פחות ${esc(x.name)}">−</button><span>${q}</span><button type="button" data-x="${x.id}" data-d="1" aria-label="עוד ${esc(x.name)}">+</button></span></li>`; }).join('');
   $('#balls').innerHTML = slots.map((p, i) => `<button type="button" class="ball ${i === pop ? 'pop' : ''}" aria-label="${p ? esc(p.name) : `כדור ${i + 1}, עוד לא נבחר`}"><img src="${p ? p.img : DOUGH}" alt=""></button>`).join('');
   const d = $('#dockGo'); d.textContent = left === 0 ? 'לסיום' : left === 1 ? 'נשארה אחת' : left === MAX ? 'בחרו ארבע' : `נשארו ${left}`; d.classList.toggle('ready', !left);
 }
@@ -135,12 +135,11 @@ form.addEventListener('submit', async (e) => {
   if (left) { err.textContent = left === 1 ? 'חסרה עוד פיצה אחת' : `חסרות עוד ${left} פיצות`; return; }
   if (!a || !b) { err.textContent = 'כתבו את שני השמות'; const f = a ? form.b : form.a; f.classList.add('bad'); f.focus(); return; }
   const btn = $('#send'); btn.disabled = true; btn.textContent = 'שולחים…';
-  const ex = picked(), items = [...st.four.map((p) => ({ ...p.order, qty: 1, price: 0 })), ...ex.map((x) => ({ type: x.type, base: x.name, toppings: [], qty: st.extra[x.id], price: x.price }))];
-  const sum = ex.reduce((s, x) => s + x.price * st.extra[x.id], 0);
+  const ex = picked(), items = [...st.four.map((p) => ({ ...p.order, qty: 1, price: 0 })), ...ex.map((x) => ({ type: x.type, base: x.name, toppings: [], qty: st.extra[x.id], price: 0 }))];
   const order = {
     saleDate: ymd(new Date()), firstName: `${a} ו${/^[א-ת]/.test(b) ? '' : '-'}${b}`, lastName: '', phone: 'סדנה זוגית', payment: 'סדנה', notes: 'סדנה זוגית, ארבעה כדורי בצק',
     pizzaCount: MAX, pastaCount: ex.filter((x) => x.type === 'pasta').reduce((s, x) => s + st.extra[x.id], 0), sideCount: ex.filter((x) => x.type === 'side').reduce((s, x) => s + st.extra[x.id], 0), dessertCount: 0,
-    total: sum || '', items, itemsText: items.map((x) => `${x.qty}× ${x.base}${x.toppings.length && x.type !== 'special' ? ': ' + x.toppings.join(', ') : ''}`).join('\n'), createdAt: new Date().toISOString()
+    total: '', items, itemsText: items.map((x) => `${x.qty}× ${x.base}${x.toppings.length && x.type !== 'special' ? ': ' + x.toppings.join(', ') : ''}`).join('\n'), createdAt: new Date().toISOString()
   };
   try {
     let res; for (let i = 1; i <= 6; i++) { res = await sendOrder({ ...order, slot: i === 1 ? 'סדנה זוגית' : `סדנה זוגית ${i}` }); if (res?.error !== 'FULL') break; }   // הגבלת הפיצות לשעה לא נוגעת לסדנאות

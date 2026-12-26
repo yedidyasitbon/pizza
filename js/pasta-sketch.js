@@ -3,10 +3,10 @@
    הכול מחושב לפי הזמן t, כך שאפשר לקפוץ לכל רגע (__seek)
    ========================================================= */
 import * as THREE from 'three';
-import { sceneKit } from './scene.js?v=77';
-import { param, mergeGeos, fbm, smooth, rgb, mixc, setupRenderer, studioEnv } from './kit3d.js?v=77';
-import { mat, steel, makeTable, woodHandle, makeBoxMesh } from './props3d.js?v=77';
-import { part } from './toppings3d.js?v=77';
+import { sceneKit } from './scene.js?v=78';
+import { param, mergeGeos, fbm, smooth, rgb, mixc, setupRenderer, studioEnv } from './kit3d.js?v=78';
+import { mat, steel, makeTable, woodHandle, makeBoxMesh } from './props3d.js?v=78';
+import { part } from './toppings3d.js?v=78';
 
 const { tex, std, cnv, spot, speckle } = sceneKit;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

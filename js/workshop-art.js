@@ -3,10 +3,10 @@
    עם עוד תוספות, רטבים, פיצת חצי־חצי וצורת לב
    ========================================================= */
 import * as THREE from 'three';
-import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, spot, param, mergeGeos, rgb, mixc, setupRenderer, studioEnv, rng } from './kit3d.js?v=77';
-import { makePizzaBody, RS } from './pizza3d.js?v=77';
-import { makePiece, setBake, part, blob, cuboid, ringGeo, rrect, phys, nz, FOOT } from './toppings3d.js?v=77';
-import { makeDoughBall } from './props3d.js?v=77';
+import { R, rnd, lerp, clamp01, smooth, fbm, cnv, tex, spot, param, mergeGeos, rgb, mixc, setupRenderer, studioEnv, rng } from './kit3d.js?v=78';
+import { makePizzaBody, RS } from './pizza3d.js?v=78';
+import { makePiece, setBake, part, blob, cuboid, ringGeo, rrect, phys, nz, FOOT } from './toppings3d.js?v=78';
+import { makeDoughBall } from './props3d.js?v=78';
 
 const TAU = Math.PI * 2, S = Math.sin, C = Math.cos, FLAT = RS * 1.88;
 const G = {}, wet = (r = 0.36, c = 0.4) => phys({ roughness: r, clearcoat: c, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
